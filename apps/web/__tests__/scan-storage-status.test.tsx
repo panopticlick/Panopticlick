@@ -93,7 +93,42 @@ function deferredDelete() {
   return { promise, resolve, reject };
 }
 
+// The report sections use Framer Motion's viewport hooks; jsdom has no
+// IntersectionObserver. Deliver a synthetic visible entry, as in the
+// isolated viewport fixture, without touching storage or network mocks.
+class FixtureObserver {
+  private readonly targets = new Set<Element>();
+  readonly root: Element | Document | null;
+  readonly rootMargin: string;
+  readonly thresholds = [0];
+
+  constructor(
+    private readonly callback: (entries: IntersectionObserverEntry[], observer: FixtureObserver) => void,
+    options: IntersectionObserverInit = {},
+  ) {
+    this.root = options.root ?? null;
+    this.rootMargin = options.rootMargin ?? '0px';
+  }
+
+  observe(target: Element) {
+    this.targets.add(target);
+    queueMicrotask(() => {
+      if (!this.targets.has(target)) return;
+      const box = target.getBoundingClientRect();
+      this.callback([{
+        target, isIntersecting: true, intersectionRatio: 1, time: 0,
+        rootBounds: null, boundingClientRect: box, intersectionRect: box,
+      }], this);
+    });
+  }
+
+  unobserve(target: Element) { this.targets.delete(target); }
+  disconnect() { this.targets.clear(); }
+  takeRecords(): IntersectionObserverEntry[] { return []; }
+}
+
 beforeEach(() => {
+  if (!globalThis.IntersectionObserver) vi.stubGlobal('IntersectionObserver', FixtureObserver);
   window.localStorage.clear();
   vi.clearAllMocks();
   mocks.submit.mockReset();
@@ -102,6 +137,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('scan storage interpretation', () => {
