@@ -91,7 +91,7 @@ function readStoredScan(): StoredScan | null {
       version: STORAGE_VERSION,
       savedAt: parsed.savedAt ?? Date.now(),
       sessionId: parsed.sessionId ?? null,
-      apiStatus: parsed.apiStatus ?? 'local-only',
+      apiStatus: parsed.apiStatus === 'pending' ? 'failed' : parsed.apiStatus ?? 'local-only',
       report: parsed.report,
       dossier: parsed.dossier ?? [],
       network: parsed.network ?? null,
@@ -229,7 +229,7 @@ export function useScan(): ScanController {
         setSessionId(fingerprint.meta.sessionId);
         writeStoredScan({
           sessionId: fingerprint.meta.sessionId,
-          apiStatus: 'local-only',
+          apiStatus: storeData ? 'pending' : 'local-only',
           report: localReport,
           dossier: localDossier,
           network: null,
@@ -261,7 +261,7 @@ export function useScan(): ScanController {
         } catch (syncError) {
           console.error('[scan] API sync failed', syncError);
           setApiStatus('failed');
-          setError('API unreachable — showing the locally computed report.');
+          setError('Server storage could not be confirmed — showing the locally computed report.');
         }
 
         setPhase('complete');

@@ -37,7 +37,7 @@ export function DossierSection({
             ? ` · ${networkEntries.length} from the network side`
             : apiStatus === "synced"
               ? ""
-              : " · network side empty (local-only scan)"}
+              : " · network-side result unavailable"}
         </p>
         <Button
           variant="ghost"

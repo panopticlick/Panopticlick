@@ -231,9 +231,11 @@ function CaseSummary() {
             Storage:{" "}
             {apiStatus === "synced"
               ? "stored on server for comparison"
-              : apiStatus === "failed"
-                ? "local-only (API unreachable)"
-                : "local-only (nothing uploaded)"}
+              : apiStatus === "local-only" && privacyNotice
+                ? "Server copy deleted; this report stays only in this browser"
+                : apiStatus === "local-only" && source === "live" && sessionId !== null
+                  ? "local-only (nothing uploaded)"
+                  : "Server storage not confirmed"}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
