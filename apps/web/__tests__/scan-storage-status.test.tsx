@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScanProvider, useScanContext } from '../src/components/scan/scan-provider';
 import { ScanSection } from '../src/components/home/scan-section';
@@ -51,11 +52,17 @@ const stored = () => JSON.parse(window.localStorage.getItem(key) ?? 'null');
 const readStatus = (text: string) => screen.findByText(text, { exact: false });
 function Controls() {
   const scan = useScanContext();
+  const [deleteResult, setDeleteResult] = useState<boolean | null>(null);
   return <>
     <button onClick={() => scan.setStoreData(true)}>Opt in</button>
     <button onClick={scan.startScan}>Run mock scan</button>
     <button onClick={scan.reset}>Clear mock report</button>
+    <button onClick={() => { void scan.deleteFromServer().then(setDeleteResult); }}>Delete mock report</button>
     <output data-testid="api-status">{scan.apiStatus}</output>
+    <output data-testid="delete-result">{String(deleteResult)}</output>
+    <output data-testid="deleting">{String(scan.deleting)}</output>
+    <output data-testid="session-id">{scan.sessionId}</output>
+    <output data-testid="error">{scan.error}</output>
   </>;
 }
 function mount() {
@@ -79,6 +86,12 @@ function seed(apiStatus?: string) {
 const syncedResponse = {
   report: mocks.report, sessionId: 'synthetic-remote', network: { synthetic: true },
 };
+function deferredDelete() {
+  let resolve!: () => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<void>((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
+}
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -175,6 +188,81 @@ describe('scan storage interpretation', () => {
     await readStatus('Server storage not confirmed');
     expect(stored().report).toEqual(mocks.report);
     expect(stored().network).toEqual(syncedResponse.network);
+  });
+
+  it.each([
+    { resetFirst: true, rejects: false },
+    { resetFirst: true, rejects: true },
+    { resetFirst: false, rejects: false },
+    { resetFirst: false, rejects: true },
+  ])('ignores a stale deletion after a new scan (reset=$resetFirst, rejects=$rejects)', async ({ resetFirst, rejects }) => {
+    const nextResponse = {
+      report: { ...mocks.report, meta: { ...mocks.report.meta, reportId: 'synthetic-report-b' } },
+      sessionId: 'synthetic-remote-b',
+      network: { synthetic: 'b' },
+    };
+    const firstDelete = deferredDelete();
+    const nextDelete = deferredDelete();
+    mocks.submit.mockResolvedValueOnce(syncedResponse).mockResolvedValueOnce(nextResponse);
+    mocks.deleteSession.mockReturnValueOnce(firstDelete.promise).mockReturnValueOnce(nextDelete.promise);
+    mount();
+    start(true);
+    await readStatus('stored on server for comparison');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete mock report' }));
+    expect(mocks.deleteSession).toHaveBeenCalledWith(syncedResponse.sessionId);
+    expect(screen.getByTestId('deleting').textContent).toBe('true');
+
+    if (resetFirst) fireEvent.click(screen.getByRole('button', { name: 'Clear mock report' }));
+    start(true);
+    await waitFor(() => {
+      expect(stored()?.sessionId).toBe(nextResponse.sessionId);
+      expect(screen.getByTestId('session-id').textContent).toBe(nextResponse.sessionId);
+      expect(screen.getByTestId('api-status').textContent).toBe('synced');
+      expect(screen.getByTestId('deleting').textContent).toBe('false');
+    });
+    const beforeLateDelete = stored();
+    const tokenClears = mocks.clearSessionToken.mock.calls.length;
+
+    // An independent delete of B can already be pending when A settles.
+    fireEvent.click(screen.getByRole('button', { name: 'Delete mock report' }));
+    expect(mocks.deleteSession).toHaveBeenNthCalledWith(2, nextResponse.sessionId);
+    await act(async () => {
+      if (rejects) firstDelete.reject(new Error('synthetic stale deletion rejection'));
+      else firstDelete.resolve();
+    });
+    expect(screen.getByTestId('delete-result').textContent).toBe('false');
+    expect(screen.getByTestId('deleting').textContent).toBe('true');
+    expect(screen.getByTestId('session-id').textContent).toBe(nextResponse.sessionId);
+    expect(screen.getByTestId('api-status').textContent).toBe('synced');
+    expect(screen.getByTestId('error').textContent).toBe('');
+    expect(mocks.clearSessionToken).toHaveBeenCalledTimes(tokenClears);
+    expect(stored()).toEqual(beforeLateDelete);
+
+    await act(async () => { nextDelete.resolve(); });
+    expect(screen.getByTestId('delete-result').textContent).toBe('true');
+    expect(screen.getByTestId('deleting').textContent).toBe('false');
+    expect(mocks.clearSessionToken).toHaveBeenCalledTimes(tokenClears + 1);
+    expect(stored()).toMatchObject({
+      sessionId: null, apiStatus: 'local-only', report: nextResponse.report, network: nextResponse.network,
+    });
+  });
+
+  it('keeps a current rejected deletion retryable without losing the synced report', async () => {
+    const deletion = deferredDelete();
+    mocks.submit.mockResolvedValue(syncedResponse);
+    mocks.deleteSession.mockReturnValue(deletion.promise);
+    mount();
+    start(true);
+    await readStatus('stored on server for comparison');
+    const beforeDelete = stored();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete mock report' }));
+    await act(async () => { deletion.reject(new Error('synthetic current deletion rejection')); });
+    expect(screen.getByTestId('delete-result').textContent).toBe('false');
+    expect(screen.getByTestId('deleting').textContent).toBe('false');
+    expect(screen.getByTestId('error').textContent).toMatch(/Server deletion failed/);
+    expect(screen.getByTestId('api-status').textContent).toBe('synced');
+    expect(mocks.clearSessionToken).not.toHaveBeenCalled();
+    expect(stored()).toEqual(beforeDelete);
   });
 
   it('clears local storage without claiming or performing server deletion', async () => {

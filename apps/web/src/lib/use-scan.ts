@@ -152,6 +152,8 @@ export function useScan(): ScanController {
 
   const running = useRef(false);
   const evidenceId = useRef(0);
+  // A pending delete belongs to the case that initiated it, not a later scan.
+  const scanGeneration = useRef(0);
 
   // Mirror the site-wide consent banner: granted pre-checks the opt-in,
   // denied pins this scan to local-only.
@@ -187,6 +189,8 @@ export function useScan(): ScanController {
   const startScan = useCallback(() => {
     if (running.current) return;
     running.current = true;
+    scanGeneration.current += 1;
+    setDeleting(false);
 
     setPhase('scanning');
     setProgress(0);
@@ -279,6 +283,7 @@ export function useScan(): ScanController {
   }, [storeData]);
 
   const reset = useCallback(() => {
+    scanGeneration.current += 1;
     clearStoredScan();
     clearSessionToken();
     running.current = false;
@@ -350,11 +355,13 @@ export function useScan(): ScanController {
   const deleteFromServer = useCallback(async (): Promise<boolean> => {
     if (!sessionId || apiStatus !== 'synced' || deleting) return false;
 
+    const generation = scanGeneration.current;
     setDeleting(true);
     setError(null);
 
     try {
       await api.privacy.deleteSession(sessionId);
+      if (scanGeneration.current !== generation) return false;
       clearSessionToken();
       setSessionId(null);
       setApiStatus('local-only');
@@ -372,11 +379,12 @@ export function useScan(): ScanController {
 
       return true;
     } catch (deleteError) {
+      if (scanGeneration.current !== generation) return false;
       console.error('[scan] server deletion failed', deleteError);
       setError('Server deletion failed. Please try again later.');
       return false;
     } finally {
-      setDeleting(false);
+      if (scanGeneration.current === generation) setDeleting(false);
     }
   }, [sessionId, apiStatus, deleting, report, dossier, network]);
 
