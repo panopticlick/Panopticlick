@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   deleteSession: vi.fn(),
   clearSessionToken: vi.fn(),
+  collectCore: vi.fn(async () => ({ schema: 'signals.v1', signals: {} })),
   report: {
     meta: { reportId: 'synthetic-report', generatedAt: '2026-12-23T00:00:00Z' },
     entropy: { totalBits: 8 },
@@ -22,6 +23,10 @@ const mocks = vi.hoisted(() => ({
 // No real signal collection, identity, network or server operations.
 vi.mock('@panopticlick/fingerprint-sdk', () => ({
   collectFingerprint: async () => ({ meta: { sessionId: 'synthetic-local' } }),
+}));
+vi.mock('../src/lib/core-signals', () => ({
+  collectCoreSignals: mocks.collectCore,
+  settleCoreSignals: (pending: Promise<unknown>) => pending,
 }));
 vi.mock('@panopticlick/valuation-engine', () => ({
   generateValuationReport: () => mocks.report,
@@ -141,6 +146,26 @@ afterEach(() => {
 });
 
 describe('scan storage interpretation', () => {
+  it('collects and sends the second signal set only for an opted-in scan', async () => {
+    const view = mount();
+    start(false);
+    await readStatus('local-only (nothing uploaded)');
+    expect(mocks.collectCore).not.toHaveBeenCalled();
+    expect(mocks.submit).not.toHaveBeenCalled();
+    view.unmount();
+
+    window.localStorage.clear();
+    mocks.submit.mockResolvedValue(syncedResponse);
+    mount();
+    start(true);
+    await readStatus('stored on server for comparison');
+    expect(mocks.collectCore).toHaveBeenCalledTimes(1);
+    expect(mocks.submit.mock.calls[0]![1]).toEqual({
+      consent: true,
+      core: { schema: 'signals.v1', signals: {} },
+    });
+  });
+
   it.each([false, true])('keeps rejected opt-in sync unconfirmed (modeled commit=%s)', async (commitsBeforeReject) => {
     let modeledCommit = false;
     let rejectSubmit!: (error: Error) => void;

@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import type { Env } from '../types';
 import { getRequestContext } from '../middleware/context';
 import { lookupIP } from '../services/ipbot';
+import { readCoreSignals, runCoreAnalysis } from '../services/core-analysis';
 import { authorizeSession, mintSessionToken, sessionAuthError } from '../services/session-token';
 import { ScanStartSchema, ScanCollectSchema, validateRequest } from '../schemas/validation';
 import type {
@@ -230,6 +231,16 @@ scan.post('/collect', async (c) => {
 
       // Update signal frequencies for dynamic entropy (new table)
       await updateSignalFrequencies(c.env.DB, fingerprint as unknown as FingerprintPayload);
+
+      const core = readCoreSignals(body);
+      const allowed = core
+        ? (await c.env.CORE_RATE_LIMITER?.limit({ key: ctx.ipHash }))?.success ?? true
+        : false;
+      if (core && allowed) {
+        c.executionCtx.waitUntil(
+          runCoreAnalysis({ env: c.env, request: c.req.raw, sessionId, core })
+        );
+      }
     }
 
     // Log to analytics

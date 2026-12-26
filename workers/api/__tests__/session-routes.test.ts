@@ -106,6 +106,8 @@ describe('session-scoped routes', () => {
 
     expect(response.status).toBe(200);
     expect(db.sqlLog()).toEqual([
+      // The analysis service copy is looked up (and deleted) before the session goes.
+      'SELECT ref FROM core_refs WHERE session_id = ?',
       'UPDATE sessions SET consent_given = ? WHERE id = ?',
       'DELETE FROM sessions WHERE id = ? AND consent_given = 0',
     ]);

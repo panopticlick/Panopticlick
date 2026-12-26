@@ -223,6 +223,8 @@ export default function PrivacyPage() {
               <p>
                 Export the data associated with an opted-in session from the completed
                 case summary. The ownership token issued with that session is required.
+                The export does not include the record at our analysis service, which
+                holds only the hashes, verdict and general values listed above.
               </p>
 
               <h4>5.2 Deletion</h4>

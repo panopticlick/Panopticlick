@@ -25,6 +25,13 @@ CREATE INDEX IF NOT EXISTS idx_sessions_created ON sessions(created_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_country ON sessions(country);
 CREATE INDEX IF NOT EXISTS idx_sessions_entropy ON sessions(entropy_bits);
 
+-- Analysis service record of an opted-in session
+CREATE TABLE IF NOT EXISTS core_refs (
+  session_id TEXT PRIMARY KEY,
+  ref TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Fingerprints table
 -- Aggregated fingerprint statistics
 CREATE TABLE IF NOT EXISTS fingerprints (

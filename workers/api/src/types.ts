@@ -25,6 +25,13 @@ export interface Env {
   // Optional: absent in local dev and tests, where requests are allowed through.
   RATE_LIMITER?: RateLimitBinding;
   AI_RATE_LIMITER?: RateLimitBinding;
+  // Per-visitor limit on calls to the analysis service.
+  CORE_RATE_LIMITER?: RateLimitBinding;
+
+  // Analysis service for opted-in scans. The first two are secrets.
+  PRIVATE_ORIGIN?: string;
+  CONSUMER_KEY?: string;
+  STORE_OBSERVATIONS?: string;
 
   // Environment variables
   ENVIRONMENT: string;

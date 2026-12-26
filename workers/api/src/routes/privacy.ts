@@ -11,6 +11,7 @@ import {
   sessionAuthError,
   verifySessionToken,
 } from '../services/session-token';
+import { deleteSessionCoreCopies } from '../services/core-analysis';
 import {
   PrivacyOptOutSchema,
   PrivacyConsentSchema,
@@ -114,6 +115,10 @@ privacy.post('/opt-out', async (c) => {
         403
       );
     }
+
+    // Throws when the analysis service copy could not be deleted: nothing is
+    // removed here, so the same request can be repeated.
+    await deleteSessionCoreCopies(c.env, verified);
 
     for (const sessionId of verified) {
       const result = await c.env.DB.prepare('DELETE FROM sessions WHERE id = ?')
@@ -430,6 +435,14 @@ privacy.post('/consent', async (c) => {
   const auth = await authorizeSession(c, sessionId, token);
   if (!auth.ok) {
     return c.json(sessionAuthError(auth), 401);
+  }
+
+  if (!consent) {
+    try {
+      await deleteSessionCoreCopies(c.env, [sessionId]);
+    } catch {
+      return c.json({ success: false, error: 'Deletion failed. Please try again.' }, 503);
+    }
   }
 
   await c.env.DB.prepare(

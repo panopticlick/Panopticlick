@@ -20,6 +20,11 @@ export const RETENTION_STATEMENTS: Array<{ table: string; sql: string }> = [
     sql: "DELETE FROM fingerprints WHERE last_seen < datetime('now', '-90 days')",
   },
   {
+    // References to analysis service records, which that service deletes itself.
+    table: 'core_refs',
+    sql: "DELETE FROM core_refs WHERE created_at < datetime('now', '-30 days')",
+  },
+  {
     table: 'hsts_cookies',
     sql: "DELETE FROM hsts_cookies WHERE created_at < datetime('now', '-7 days')",
   },

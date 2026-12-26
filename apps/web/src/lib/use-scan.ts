@@ -15,6 +15,7 @@ import type {
   ValuationReport,
 } from '@panopticlick/types';
 import { api, clearSessionToken } from './api-client';
+import { collectCoreSignals, settleCoreSignals } from './core-signals';
 import {
   consentAllowsStorage,
   getConsent,
@@ -209,6 +210,9 @@ export function useScan(): ScanController {
         const sdk = await import('@panopticlick/fingerprint-sdk');
         const { generateValuationReport } = await import('@panopticlick/valuation-engine');
 
+        // Only an opted-in scan collects the second signal set.
+        const corePending = storeData ? collectCoreSignals() : null;
+
         const fingerprint: FingerprintPayload = await sdk.collectFingerprint({
           debug: process.env.NODE_ENV === 'development',
           consentGiven: storeData,
@@ -247,7 +251,11 @@ export function useScan(): ScanController {
 
         setApiStatus('pending');
         try {
-          const response = await api.scan.submit(fingerprint, { consent: true });
+          const core = corePending ? await settleCoreSignals(corePending) : null;
+          const response = await api.scan.submit(fingerprint, {
+            consent: true,
+            ...(core ? { core } : {}),
+          });
           const syncedDossier = buildDossier(fingerprint, response.network);
 
           setReport(response.report);

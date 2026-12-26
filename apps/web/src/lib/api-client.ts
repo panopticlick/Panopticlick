@@ -13,6 +13,7 @@ import type {
   ValuationReport,
 } from '@panopticlick/types';
 import { getConsent } from './consent';
+import type { CoreSignals } from './core-signals';
 
 // Types not exported from @panopticlick/types - defined locally
 interface ComparisonStats {
@@ -287,6 +288,7 @@ export const api = {
         storeData?: boolean;
         consent?: boolean;
         turnstileToken?: string;
+        core?: CoreSignals | null;
       },
     ): Promise<{
       success: boolean;
@@ -323,6 +325,7 @@ export const api = {
           sessionId: start.sessionId,
           fingerprint,
           consent,
+          ...(consent && options?.core ? { core_signals: options.core } : {}),
         }),
       });
 

@@ -5,10 +5,11 @@ import { scheduled } from '../src';
 import type { Env } from '../src/types';
 
 describe('runRetention', () => {
-  it('enforces the published 30/90/7 day windows', async () => {
+  it('enforces the published 30/90/7 day windows and drops old service references', async () => {
     const db = createMockD1([
       [/DELETE FROM sessions/, { changes: 3 }],
       [/DELETE FROM fingerprints/, { changes: 2 }],
+      [/DELETE FROM core_refs/, { changes: 4 }],
       [/DELETE FROM hsts_cookies/, { changes: 1 }],
     ]);
 
@@ -17,11 +18,13 @@ describe('runRetention', () => {
     expect(deleted).toEqual({
       sessions: 3,
       fingerprints: 2,
+      core_refs: 4,
       hsts_cookies: 1,
     });
     expect(RETENTION_STATEMENTS.map(({ sql }) => sql)).toEqual([
       "DELETE FROM sessions WHERE created_at < datetime('now', '-30 days')",
       "DELETE FROM fingerprints WHERE last_seen < datetime('now', '-90 days')",
+      "DELETE FROM core_refs WHERE created_at < datetime('now', '-30 days')",
       "DELETE FROM hsts_cookies WHERE created_at < datetime('now', '-7 days')",
     ]);
   });
