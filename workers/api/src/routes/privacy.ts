@@ -322,10 +322,11 @@ privacy.get('/my-data', async (c) => {
 privacy.get('/policy', async (c) => {
   return c.json({
     version: '2.0',
-    lastUpdated: '2026-07-28',
+    lastUpdated: '2026-12-27',
     summary: {
       dataCollected: [
         'Browser fingerprint (with consent)',
+        'Scan signals and connection details checked by our own analysis service (with consent)',
         'IP address (hashed, not stored raw)',
         'Country and ASN (from IP geolocation)',
         'Entropy and valuation metrics',
@@ -338,7 +339,8 @@ privacy.get('/policy', async (c) => {
       ],
       retention: {
         sessions: '30 days',
-        fingerprints: '90 days (aggregated)',
+        fingerprints: '90 days after last seen (aggregated)',
+        analysisService: '30 days for individual results, 13 months for daily counts',
         temporaryDemonstrationData: '7 days',
       },
       rights: [

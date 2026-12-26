@@ -69,9 +69,12 @@ export function ConsentGate() {
             Share anonymized results to improve the population stats (optional)
           </span>
           <span className="block text-sm text-ink-200">
-            When enabled we send a hashed IP and fingerprint to our API, which also
-            returns the network intelligence half of your dossier. Leave it unchecked
-            to keep everything 100% local on this device.
+            When enabled we send your scan to our API, which also returns the network
+            intelligence half of your dossier, and to an analysis service that we run
+            on our own server. Both receive your connection IP and neither stores it
+            as is. Results are kept for up to 30 days and daily counts for up to 13
+            months, and aggregate counts may be published. Leave it unchecked to keep
+            everything on this device.
           </span>
           {consentLocked && (
             <span className="block text-xs text-ink-300">

@@ -9,7 +9,8 @@
 
 export type ConsentState = 'granted' | 'denied' | 'unset';
 
-export const CONSENT_STORAGE_KEY = 'panopticlick:consent';
+// v2: the analysis service was added to what consent covers, so earlier choices are asked again.
+export const CONSENT_STORAGE_KEY = 'panopticlick:consent:v2';
 
 type ConsentListener = (state: ConsentState) => void;
 

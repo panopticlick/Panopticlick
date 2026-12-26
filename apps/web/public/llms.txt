@@ -10,7 +10,7 @@ Last reviewed: 2026-08-10
 
 Interpretation notes:
 
-- The browser scan and valuation run locally by default. Scan data is sent to Panopticlick storage only after explicit opt-in; AI chat and network-dependent tests are separate user-triggered features described in the privacy policy.
+- The browser scan and valuation run locally by default. Scan data is sent to Panopticlick storage and its own analysis service only after explicit opt-in; AI chat and network-dependent tests are separate user-triggered features described in the privacy policy.
 - Fingerprint uniqueness is a modeled estimate based on research-derived priors, not a measurement of current Panopticlick visitors. The reported "1 in N" value is an upper bound because the model assumes fingerprint components are independent.
 - RTB results are educational simulations using fictional demand-side platform profiles and modeled CPM ranges. No real bid request or advertising auction occurs.
 - Privacy tests describe what the current browser session exposes; they do not certify that a browser, blocker, VPN, or network is secure.

@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPage() {
-  const lastUpdated = new Date('2026-07-28');
+  const lastUpdated = new Date('2026-12-27');
 
   return (
     <div className="bg-paper grid-bg">
@@ -60,8 +60,9 @@ export default function PrivacyPage() {
                   <h4 className="font-bold mb-1">TL;DR</h4>
                   <p className="text-sm text-ink-200">
                     Fingerprint collection and valuation run in your browser first.
-                    Scan data reaches Panopticlick servers only when you opt in, and
-                    the completed case can export or delete that server session.
+                    Scan data reaches Panopticlick servers only when you opt in. An
+                    opted-in scan is also checked by an analysis service that we run,
+                    and the completed case can export or delete the server copy.
                     AI chat is a separate, user-triggered feature described below.
                   </p>
                 </div>
@@ -116,6 +117,39 @@ export default function PrivacyPage() {
               </ul>
             </DocumentSection>
 
+            <DocumentSection title="Our Analysis Service">
+              <p>
+                If you opt in to server storage, your scan is also checked by an
+                analysis service that we run on our own server. Our Worker sends it
+                your connection IP, browser signals and connection details such as the
+                TLS version. Your browser never contacts it directly. The service uses
+                the IP only while it handles the request, which includes an IPBot
+                lookup. It does not write the IP, or a hash of it, to its database. To
+                limit duplicates and abuse, it keeps keys derived from the IP with a
+                random daily salt for up to 24 hours.
+              </p>
+              <p>
+                It stores the result for up to 30 days: one-way fingerprint hashes,
+                the verdict, and general values such as browser family, operating
+                system, graphics card, screen size, CPU cores, memory, time zone,
+                language and connection protocol. It also adds them to daily counts,
+                including how often each fingerprint hash was seen. We keep those
+                counts for up to 13 months.
+              </p>
+              <p>
+                <strong>Public statistics.</strong> We may publish aggregate statistics
+                from these counts, such as the share of scans with a given screen size,
+                on this site or on another site that we run. We publish a value only
+                when at least 20 scans share it. We do not publish individual scan
+                records or lists of fingerprint hashes.
+              </p>
+              <p>
+                If you do not opt in, nothing is sent to this service. Deleting the
+                server copy of a scan also deletes its record at this service. Daily
+                counts already recorded may remain until they expire.
+              </p>
+            </DocumentSection>
+
             <DocumentSection title="3. How We Use Information">
               <p>
                 If you choose to store your fingerprint data, we use it for:
@@ -161,8 +195,21 @@ export default function PrivacyPage() {
                   Opted-in scan sessions are retained for a maximum of 30 days
                 </li>
                 <li>
-                  De-identified fingerprint aggregates are retained for a maximum of
-                  90 days
+                  De-identified fingerprint records grouped by hash are deleted 90
+                  days after they were last seen
+                </li>
+                <li>
+                  Counts of how often a hashed signal value (canvas, WebGL, audio,
+                  screen, platform or time zone) was seen are not tied to a session and
+                  currently have no fixed deletion date
+                </li>
+                <li>
+                  If you opt out permanently, we keep the fingerprint hash, a hashed IP
+                  and any email you give, so the exclusion stays in force
+                </li>
+                <li>
+                  Our analysis service keeps individual results for up to 30 days and
+                  its daily counts for up to 13 months
                 </li>
               </ul>
             </DocumentSection>

@@ -192,7 +192,7 @@ async function runDesktopAndDialog(browser) {
     reducedMotion: "no-preference",
   });
   await context.addInitScript(() => {
-    localStorage.setItem("panopticlick:consent", "denied");
+    localStorage.setItem("panopticlick:consent:v2", "denied");
   });
   const page = await context.newPage();
   page.__panopticlickQaStage = "tests-dialog";
