@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
+import { JsonLd, scanPageJsonLd } from "@/components/seo/json-ld";
+import { SITE_URL } from "@/lib/site";
+import { guideDate } from "@/lib/scan-guide";
 import { EvidenceCabinet } from "@/components/home/evidence-cabinet";
 import { HomeExperience } from "@/components/home/home-experience";
 
+const title = "Panopticlick — Browser Fingerprint Test";
+const description = "Check what this browser reveals, estimate how distinctive it looks and review your storage choices. Panopticlick is an independent privacy tool.";
+
 export const metadata: Metadata = {
-  title: "Free Browser Fingerprint Test & Privacy Scanner",
-  description:
-    "Run a free browser fingerprint test, inspect the signals that make you identifiable, simulate how advertisers value them, and get practical privacy defenses.",
+  title: { absolute: title },
+  description,
   keywords: [
     "browser fingerprint test",
     "browser fingerprinting",
@@ -22,9 +27,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "https://panopticlick.org/",
-    title: "Panopticlick: Browser Fingerprint Test",
-    description:
-      "See what your browser reveals, how distinctive its fingerprint may be, and which defenses reduce tracking.",
+    title,
+    description,
     images: [
       {
         url: "/og-image.png",
@@ -36,9 +40,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Panopticlick: Browser Fingerprint Test",
-    description:
-      "See what your browser reveals, how distinctive its fingerprint may be, and which defenses reduce tracking.",
+    title,
+    description,
     images: ["/og-image.png"],
   },
 };
@@ -50,5 +53,10 @@ export const metadata: Metadata = {
  * after hydration.
  */
 export default function HomePage() {
-  return <HomeExperience editorial={<EvidenceCabinet />} />;
+  return (
+    <>
+      <HomeExperience editorial={<EvidenceCabinet />} />
+      <JsonLd data={scanPageJsonLd(`${SITE_URL}/`, title, description, guideDate)} />
+    </>
+  );
 }

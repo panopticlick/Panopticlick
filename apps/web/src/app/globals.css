@@ -359,3 +359,10 @@
     @apply border-black shadow-none;
   }
 }
+
+/* Keep the static guide available when the browser cannot run a scan. */
+@media (scripting: none) {
+  .interactive-scan, #scan, #dossier {
+    display: none;
+  }
+}

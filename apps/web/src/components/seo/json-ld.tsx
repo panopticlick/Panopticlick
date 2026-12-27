@@ -17,7 +17,7 @@ export function JsonLd({ data }: { data: JsonLdData }) {
 }
 
 /**
- * Defines the stable site identity and connects it to the free browser tool.
+ * Defines the stable publisher and website once for all routes.
  * Page-level schemas add specific tools, articles, and breadcrumbs.
  */
 export function siteJsonLd(): JsonLdData {
@@ -34,6 +34,7 @@ export function siteJsonLd(): JsonLdData {
         url: `${SITE_URL}/`,
         description:
           'Independent browser fingerprinting research and privacy education project.',
+        logo: `${SITE_URL}/icon-512.png`,
         sameAs: ['https://github.com/Panopticlick/Panopticlick'],
       },
       {
@@ -46,34 +47,34 @@ export function siteJsonLd(): JsonLdData {
         inLanguage: 'en-US',
         publisher: { '@id': organizationId },
       },
+    ],
+  };
+}
+
+export function scanPageJsonLd(url: string, name: string, description: string, dateModified: string): JsonLdData {
+  const publisher = { '@id': `${SITE_URL}/#organization` };
+  const isPartOf = { '@id': `${SITE_URL}/#website` };
+  const appId = `${SITE_URL}/#web-application`;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        '@id': `${url}#page`,
+        name, url, description, dateModified, publisher, isPartOf,
+        mainEntity: { '@id': appId },
+      },
       {
         '@type': 'WebApplication',
-        '@id': `${SITE_URL}/#web-application`,
+        '@id': appId,
         name: SITE_NAME,
         url: `${SITE_URL}/`,
-        description:
-          'Free browser fingerprinting test and privacy analysis tool with modeled uniqueness and advertising-auction results.',
+        description: 'Browser fingerprint test with local processing and optional server storage.',
         applicationCategory: 'SecurityApplication',
         operatingSystem: 'Any',
-        browserRequirements: 'Requires JavaScript and a modern web browser',
-        inLanguage: 'en-US',
+        browserRequirements: 'Scanning requires JavaScript. The public guide is readable without it.',
         isAccessibleForFree: true,
-        featureList: [
-          'Browser fingerprint scan',
-          'WebRTC leak test',
-          'DNS leak test',
-          'Ad and tracker blocker test',
-          'HSTS supercookie demonstration',
-          'Modeled real-time bidding simulation',
-        ],
-        offers: {
-          '@type': 'Offer',
-          price: '0',
-          priceCurrency: 'USD',
-        },
-        creator: { '@id': organizationId },
-        publisher: { '@id': organizationId },
-        isPartOf: { '@id': websiteId },
+        publisher, isPartOf,
       },
     ],
   };
@@ -92,7 +93,7 @@ export function breadcrumbJsonLd(items: BreadcrumbItem[]): JsonLdData {
     itemListElement: items.map((item, index) => ({
       '@type': 'ListItem',
       position: index + 1,
-      name: item.name,
+      name: item.path === '/' ? SITE_NAME : item.name,
       item: `${SITE_URL}${item.path}`,
     })),
   };

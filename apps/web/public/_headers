@@ -38,3 +38,8 @@
 
 /*.ico
   Cache-Control: public, max-age=604800
+
+/scan.md
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Link: <https://panopticlick.org/scan/>; rel="canonical"

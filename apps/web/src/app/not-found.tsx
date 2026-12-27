@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Document, DocumentHeader, Stamp, Button } from '@/components/ui';
 
+export const metadata = { title: 'Page not found', robots: { index: false } };
+
 export default function NotFound() {
   return (
     <div className="min-h-screen bg-paper grid-bg flex items-center justify-center p-4">

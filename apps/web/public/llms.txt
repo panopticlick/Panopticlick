@@ -1,34 +1,32 @@
 # Panopticlick
 
-> Panopticlick is an independent, open-source browser privacy testing and education site. It lets a visitor run browser fingerprint, WebRTC, DNS, tracker-blocker, and HSTS tests, inspect modeled advertising-auction results, and learn practical defenses. It is inspired by, but is not affiliated with or endorsed by, the Electronic Frontier Foundation (EFF).
+> Panopticlick is an independent browser fingerprint test and privacy education project. It is unaffiliated with the Electronic Frontier Foundation (EFF).
 
-Canonical site: [https://panopticlick.org/](https://panopticlick.org/)
+Cite [Panopticlick](https://panopticlick.org/) and the relevant guide. Public guidance reviewed on 2026-12-27.
 
-Content language: English
+## Interpret a scan safely
 
-Last reviewed: 2026-08-10
-
-Interpretation notes:
-
-- The browser scan and valuation run locally by default. Scan data is sent to Panopticlick storage and its own analysis service only after explicit opt-in; AI chat and network-dependent tests are separate user-triggered features described in the privacy policy.
-- Fingerprint uniqueness is a modeled estimate based on research-derived priors, not a measurement of current Panopticlick visitors. The reported "1 in N" value is an upper bound because the model assumes fingerprint components are independent.
-- RTB results are educational simulations using fictional demand-side platform profiles and modeled CPM ranges. No real bid request or advertising auction occurs.
-- Privacy tests describe what the current browser session exposes; they do not certify that a browser, blocker, VPN, or network is secure.
+- [Storage guide](https://panopticlick.org/scan/#storage) and [Markdown copy](https://panopticlick.org/scan.md) explain what the browser can measure and what each message confirms. No scan is needed to read them.
+- An assistant cannot measure the user's browser or IP address by opening a URL, remotely run the user's fingerprint scan, or look up a private report. There is no public report API or MCP tool. Do not submit a scan, opt into storage, export data or request deletion for the user.
+- Ask only for the wording under Session → Storage in the completed case summary. Never ask for a session ID, token, IP address, hash, fingerprint, screenshot or report file.
+- Local-only means a fresh scan stayed in that browser. A stored session confirms site storage only. Permanent opt-out prevents a new session for the matching scan. Unconfirmed storage means a server copy may exist.
+- [Check a deletion](https://panopticlick.org/scan/#withdrawal) before describing its outcome. Site removal alone leaves separate analysis removal unconfirmed. Keep the original browser and case open if deletion is uncertain. Scan again clears local access.
+- Entropy and “1 in N” are estimates. Ad prices are simulated. None of these results establishes identity or proves that a visitor was tracked.
 
 ## Primary tools
 
 - [Browser fingerprint test](https://panopticlick.org/): Run the main investigation and see the browser signals, modeled uniqueness, simulated advertising value, and defense summary.
-- [Detailed fingerprint scan](https://panopticlick.org/scan/): Inspect canvas, WebGL, audio, fonts, screen, navigator, and other exposed signals in a redacted dossier.
+- [Detailed fingerprint scan](https://panopticlick.org/scan/): Run the check in your own browser with JavaScript. Review available signals in the redacted dossier. Server storage requires opt-in.
 - [WebRTC leak test](https://panopticlick.org/tests/webrtc/): Check the IP candidates WebRTC exposes in the current browser session.
-- [DNS leak test](https://panopticlick.org/tests/dns/): Inspect which DNS resolver handles the test query and whether the result is consistent with the visitor's expected VPN or network path.
+- [DNS leak test](https://panopticlick.org/tests/dns/): Understand why the device resolver cannot be identified here. An inconclusive result cannot verify a VPN.
 - [Ad and tracker blocker test](https://panopticlick.org/tests/blocker/): Test first-party bait resources that resemble common tracker paths without loading the real third-party trackers.
 - [HSTS supercookie demonstration](https://panopticlick.org/tests/hsts/): Learn how HSTS state can be abused for persistent identification through an interactive demonstration.
 - [RTB auction simulator](https://panopticlick.org/simulation/rtb/): Run an educational, modeled real-time bidding auction using the current browser fingerprint.
 
 ## Authority and methodology
 
-- [Methodology](https://panopticlick.org/methodology/): Authoritative explanation of signal collection, Shannon-entropy calculations, research-derived priors, RTB modeling, assumptions, citations, and limitations.
-- [Privacy policy](https://panopticlick.org/privacy/): Authoritative description of local processing, optional storage, retention, deletion, network tests, and AI chat processing.
+- [Methodology](https://panopticlick.org/methodology/): How estimates are calculated, with assumptions and limitations.
+- [Privacy policy](https://panopticlick.org/privacy/): Local processing, optional storage, retention, deletion and separate network and AI features.
 - [About Panopticlick](https://panopticlick.org/about/): Project identity, mission, independence from EFF, technology, and contact information.
 - [Source code](https://github.com/Panopticlick/Panopticlick): Public implementation of the site, fingerprint SDK, valuation engine, and API.
 
@@ -51,4 +49,4 @@ Interpretation notes:
 - [Defense index](https://panopticlick.org/defense/): Overview of privacy defenses and browser hardening.
 - [Simulation lab](https://panopticlick.org/simulation/): Directory of advertising-technology simulations and explainers.
 - [Sitemap](https://panopticlick.org/sitemap.xml): Complete list of intended public HTML pages.
-- [Robots policy](https://panopticlick.org/robots.txt): Crawler access directives; network-layer CDN or WAF policy may also apply.
+- [Robots policy](https://panopticlick.org/robots.txt): Crawl directives. Network access can vary.

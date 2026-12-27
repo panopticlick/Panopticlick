@@ -230,6 +230,9 @@ describe('scan storage interpretation', () => {
     mount();
     start(true);
     await readStatus('Your permanent opt-out is active');
+    expect(screen.getByText(/does not confirm deletion of earlier scans/)).toBeTruthy();
+    expect(screen.getByText('Estimated rarity')).toBeTruthy();
+    expect(screen.getByText('Simulated ad price')).toBeTruthy();
     expect(screen.queryByText(/nothing uploaded|stored on server for comparison/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Delete server copy' }).hasAttribute('disabled')).toBe(true);
     expect(stored()).toMatchObject({ apiStatus: 'local-only', sessionId: null });

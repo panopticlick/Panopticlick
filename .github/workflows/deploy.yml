@@ -15,12 +15,29 @@ jobs:
   test:
     name: Typecheck and Test
     runs-on: ubuntu-latest
+    outputs:
+      pages_only: ${{ steps.scope.outputs.pages_only }}
     permissions:
       contents: read
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+
+      # Keep manual releases and unknown or mixed diffs on the full release path.
+      - name: Identify a web-only push
+        id: scope
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$BEFORE" = "$(git rev-parse HEAD^)" ] &&
+             git diff --quiet "$BEFORE" HEAD -- . ':(exclude)apps/web' ':(exclude).github/workflows/deploy.yml' &&
+             [ -n "$(git diff --name-only "$BEFORE" HEAD -- apps/web)" ]; then
+            echo "pages_only=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -108,7 +125,7 @@ jobs:
     name: Deploy API to Cloudflare Workers
     runs-on: ubuntu-latest
     needs: test
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.test.outputs.pages_only != 'true'
     permissions:
       contents: read
 
@@ -143,13 +160,17 @@ jobs:
   notify:
     name: Deployment Notification
     runs-on: ubuntu-latest
-    needs: [deploy-pages, deploy-worker]
+    needs: [test, deploy-pages, deploy-worker]
     if: always()
 
     steps:
       - name: Check deployment status
         run: |
-          if [ "${{ needs.deploy-pages.result }}" == "success" ] && [ "${{ needs.deploy-worker.result }}" == "success" ]; then
+          if [ "${{ needs.deploy-pages.result }}" == "success" ] &&
+             [ "${{ needs.test.outputs.pages_only }}" == "true" ] &&
+             [ "${{ needs.deploy-worker.result }}" == "skipped" ]; then
+            echo "Pages deployed. Worker unchanged."
+          elif [ "${{ needs.deploy-pages.result }}" == "success" ] && [ "${{ needs.deploy-worker.result }}" == "success" ]; then
             echo "✅ All deployments successful!"
             echo "🌐 Pages: https://panopticlick.org"
             echo "🔧 API: https://api.panopticlick.org"

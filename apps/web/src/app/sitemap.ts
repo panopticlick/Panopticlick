@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { guideDate } from '@/lib/scan-guide';
 import { SITE_URL } from '@/lib/site';
 
 // Static export compatibility
@@ -38,7 +39,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return routes.map((route) => ({
     url: `${SITE_URL}${route.path}`,
-    lastModified: LAST_MODIFIED,
+    lastModified: ['/', '/scan/', '/privacy/'].includes(route.path) ? new Date(guideDate) : LAST_MODIFIED,
     changeFrequency: route.changeFrequency,
     priority: route.priority,
   }));

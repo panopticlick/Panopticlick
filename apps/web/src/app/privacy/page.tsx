@@ -61,8 +61,8 @@ export default function PrivacyPage() {
                   <p className="text-sm text-ink-200">
                     Fingerprint collection and valuation run in your browser first.
                     Scan data reaches Panopticlick servers only when you opt in. An
-                    opted-in scan is also checked by an analysis service that we run,
-                    and the completed case can export or delete the server copy.
+                    opted-in scan may also be checked by our analysis service.
+                    The case summary shows whether site storage was confirmed.
                     AI chat is a separate, user-triggered feature described below.
                   </p>
                 </div>
@@ -229,9 +229,12 @@ export default function PrivacyPage() {
 
               <h4>5.2 Deletion</h4>
               <p>
-                Request deletion through the authenticated privacy endpoint or contact
-                us for assistance. A session ID alone is not enough; deletion requires
-                the ownership token issued with that session.
+                Use Delete server copy in the original browser before clearing the case.
+                This requires the ownership token issued with that session. A session
+                ID alone is insufficient. If only site removal is confirmed, removal
+                of a separate analysis record remains unconfirmed.{' '}
+                <Link prefetch={false} href="/scan/#withdrawal" className="marker-link">Check your deletion message</Link>
+                {' '}or contact us for help. Keep your report and token private.
               </p>
 
               <h4>5.3 Portability</h4>
@@ -242,8 +245,9 @@ export default function PrivacyPage() {
 
               <h4>5.4 Objection</h4>
               <p>
-                You can opt out of data sharing at any time by simply not selecting
-                the "Share anonymized data" option during scans.
+                For a local scan, leave server storage unchecked. Use Privacy choices
+                in the footer to change the default for future scans. Changing that
+                preference does not delete a previous session.
               </p>
             </DocumentSection>
 

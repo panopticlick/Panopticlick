@@ -7,7 +7,7 @@ const COLLECTED_SIGNALS = [
   'Canvas fingerprint',
   'WebGL rendering data',
   'Audio processing signature',
-  'Installed fonts',
+  'Available fonts',
   'Screen characteristics',
   'Browser capabilities',
   'Timezone and locale',
@@ -22,7 +22,7 @@ export function ConsentGate() {
   const { error, storeData, setStoreData, consentLocked, startScan } = useScanContext();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {error && (
         <div
           role="alert"
@@ -31,30 +31,6 @@ export function ConsentGate() {
           {error}
         </div>
       )}
-
-      <p className="font-serif text-lg leading-relaxed">
-        Nothing has been collected yet. Authorize the investigation and your browser
-        will hand over the following in about two seconds:
-      </p>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        {COLLECTED_SIGNALS.map((signal) => (
-          <div key={signal} className="flex items-center gap-2">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-ink" aria-hidden="true" />
-            <span className="font-mono text-sm">{signal}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-sm bg-paper-200 p-4">
-        <h3 className="mb-2 font-serif font-bold">Privacy commitment</h3>
-        <ul className="space-y-1 text-sm text-ink-200">
-          <li>• No name, email, browsing history, or raw IP is stored by the scan</li>
-          <li>• Data is processed on your device by default</li>
-          <li>• You control whether a server copy is stored</li>
-          <li>• The completed case can export or delete its authenticated server copy</li>
-        </ul>
-      </div>
 
       <label className="flex items-start gap-3 rounded-sm border border-paper-300 bg-paper-100 p-4">
         <input
@@ -66,15 +42,14 @@ export function ConsentGate() {
         />
         <span className="space-y-1">
           <span className="block font-serif font-bold">
-            Share anonymized results to improve the population stats (optional)
+            Store my scan on the server (optional)
           </span>
           <span className="block text-sm text-ink-200">
-            When enabled we send your scan to our API, which also returns the network
-            intelligence half of your dossier, and to an analysis service that we run
-            on our own server. Both receive your connection IP and neither stores it
-            as is. Results are kept for up to 30 days and daily counts for up to 13
-            months, and aggregate counts may be published. Leave it unchecked to keep
-            everything on this device.
+            Leave unchecked for a local scan. If enabled, Panopticlick receives
+            your scan and may send it to our analysis service. Both process your
+            connection IP without storing the raw address. Sessions and individual
+            analyses last up to 30 days. Daily counts may be kept for 13 months
+            and aggregate statistics may be published.
           </span>
           {consentLocked && (
             <span className="block text-xs text-ink-300">
@@ -90,9 +65,20 @@ export function ConsentGate() {
           Authorize the investigation
         </Button>
         <span className="font-mono text-xs text-ink-300">
-          {storeData ? 'Mode: API-backed' : 'Mode: local simulator'}
+          {storeData ? 'Server storage requested' : 'Local scan'}
         </span>
       </div>
+      <details className="border-t border-paper-300 pt-3 text-sm">
+        <summary className="cursor-pointer font-bold">What can this browser reveal?</summary>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {COLLECTED_SIGNALS.map((signal) => (
+            <li key={signal} className="font-mono text-xs">{signal}</li>
+          ))}
+        </ul>
+        <p className="mt-3">Availability depends on browser support and privacy settings.{' '}
+          <a className="marker-link" href="/privacy/">Read the full retention policy</a>
+        </p>
+      </details>
     </div>
   );
 }

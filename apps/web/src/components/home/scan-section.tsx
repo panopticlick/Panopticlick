@@ -51,10 +51,10 @@ export function ScanSection({
     <section
       id="scan"
       aria-labelledby="scan-title"
-      className="scroll-mt-20 bg-paper-100 py-14"
+      className="scroll-mt-20 bg-paper-100 py-7 sm:py-10"
     >
       <div className="container mx-auto max-w-4xl px-4">
-        <header className="mb-8">
+        <header className="mb-4">
           <p className="font-mono text-xs uppercase tracking-widest text-ink-300">
             File {fileNumber}
           </p>
@@ -64,11 +64,6 @@ export function ScanSection({
           >
             {title}
           </h2>
-          <p className="mt-2 max-w-2xl text-ink-200">
-            Everything runs in your browser first. Server sync is opt-in, and
-            the evidence log below only ever lists collectors that actually
-            finished.
-          </p>
         </header>
 
         <Document
@@ -84,12 +79,6 @@ export function ScanSection({
                 exit={{ opacity: 0 }}
                 transition={{ duration: reducedMotion ? 0 : 0.2 }}
               >
-                <DocumentHeader
-                  as="h3"
-                  title="Authorization Required"
-                  subtitle="Before we begin the investigation"
-                  classification="confidential"
-                />
                 <ConsentGate />
               </motion.div>
             )}
@@ -136,14 +125,14 @@ function CaseSummary() {
 
   const stats = [
     {
-      label: "Fingerprint entropy",
+      label: "Estimated rarity",
       value: `${report.entropy.totalBits.toFixed(1)} bits`,
       detail: `${entropyToOneIn(report.entropy.totalBits)} browsers`,
     },
     {
-      label: "Advertising value",
+      label: "Simulated ad price",
       value: formatCPM(report.valuation.averageCPM),
-      detail: `~$${report.valuation.annualValue.toFixed(2)}/year`,
+      detail: "Model only. No sale or earnings.",
     },
     {
       label: "Privacy score",
@@ -226,11 +215,11 @@ function CaseSummary() {
           <div className="font-mono text-xs uppercase tracking-wider text-ink-300">
             Session
           </div>
-          <div className="break-all font-mono">{sessionId ?? "local only"}</div>
+          <div className="break-all font-mono">{sessionId ?? "No active session"}</div>
           <div className="mt-1 font-mono text-xs text-ink-300" aria-live="polite">
             Storage:{" "}
             {apiStatus === "opted-out"
-              ? "No session stored. Your permanent opt-out is active."
+              ? "No new session stored. Your permanent opt-out is active. This does not confirm deletion of earlier scans."
               : apiStatus === "synced"
               ? "stored on server for comparison"
               : apiStatus === "local-only" && privacyNotice
@@ -239,6 +228,12 @@ function CaseSummary() {
                   ? "local-only (nothing uploaded)"
                   : "Server storage not confirmed"}
           </div>
+          <a href="/scan/#storage" className="marker-link mt-2 inline-block">
+            What does this status mean?
+          </a>
+          <p className="mt-2 text-xs leading-relaxed">
+            Keep downloads private. Scan again clears local access and leaves any server copy in place.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" onClick={downloadReport}>

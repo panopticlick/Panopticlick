@@ -4,16 +4,16 @@ import { Footer } from '@/components/layout/footer';
 import { ChatLauncher } from '@/components/ai';
 import { ConsentBanner } from '@/components/consent-banner';
 import { JsonLd, siteJsonLd } from '@/components/seo/json-ld';
+import { SITE_NAME, SITE_URL } from '@/lib/site';
 import { serif, sans, mono } from './fonts';
 import './globals.css';
 
 // Metadata
 export const metadata: Metadata = {
-  metadataBase: new URL('https://panopticlick.org'),
-  title: {
-    template: '%s | Panopticlick',
-    default: 'Panopticlick: Free Browser Fingerprint Test & Online Privacy Scanner',
-  },
+  metadataBase: new URL(SITE_URL),
+  title: 'Panopticlick — Browser Fingerprint Test',
+  applicationName: SITE_NAME,
+  other: { 'apple-mobile-web-app-title': SITE_NAME },
   description:
     'Run a free browser fingerprint test, inspect exposed signals, check WebRTC, DNS, and tracker blocking, and learn practical privacy defenses.',
   keywords: [
@@ -22,7 +22,6 @@ export const metadata: Metadata = {
     'online privacy test',
     'digital fingerprint',
     'tracking protection test',
-    'EFF Panopticlick',
     'ad blocker test',
     'browser uniqueness test',
     'privacy scanner',
@@ -33,10 +32,9 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: 'https://panopticlick.org',
-    siteName: 'Panopticlick',
-    title: 'Panopticlick - Is Your Browser Safe from Tracking?',
+    title: 'Panopticlick — Browser Fingerprint Test',
     description:
-      'Discover how unique your browser fingerprint is and how much advertisers value your data.',
+      'Inspect the signals your browser reveals and explore modeled uniqueness and advertising value.',
     images: [
       {
         url: '/og-image.png',
@@ -48,9 +46,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Panopticlick - Is Your Browser Safe from Tracking?',
+    title: 'Panopticlick — Browser Fingerprint Test',
     description:
-      'Discover how unique your browser fingerprint is and how much advertisers value your data.',
+      'Inspect the signals your browser reveals and explore modeled uniqueness and advertising value.',
     images: ['/og-image.png'],
   },
   robots: {
@@ -92,7 +90,8 @@ export default function RootLayout({
       className={`${serif.variable} ${sans.variable} ${mono.variable}`}
     >
       <head>
-        <link rel="preconnect" href="https://api.panopticlick.org" crossOrigin="" />
+        {/* Page-specific Open Graph objects replace inherited fields. Keep one site name. */}
+        <meta property="og:site_name" content={SITE_NAME} />
       </head>
       <body className="min-h-screen bg-paper antialiased flex flex-col">
         {/* Skip to content link */}
