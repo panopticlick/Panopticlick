@@ -52,8 +52,8 @@ export function ConsentBanner() {
               The default is <span className="font-mono text-xs uppercase">local-only</span>.
               A local report may be saved in this browser so you can reopen it. Choose{' '}
               <strong>Store my results</strong> to also let Panopticlick keep
-              pseudonymous scan evidence on its servers and have the scan checked and
-              counted by our own analysis service, including for public statistics.
+              pseudonymous scan evidence on its servers and request a check from
+              our analysis service. Eligible checks may contribute to public statistics.
               You can change the default for future scans from the footer.{' '}
               <Link href="/privacy/" className="marker-link text-sm">
                 Privacy policy

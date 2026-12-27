@@ -119,8 +119,11 @@ export default function PrivacyPage() {
 
             <DocumentSection title="Our Analysis Service">
               <p>
-                If you opt in to server storage, your scan is also checked by an
-                analysis service that we run on our own server. Our Worker sends it
+                If you opt in to server storage, our Worker may request a check
+                from the analysis service we run on our own server. Without your
+                opt-in, nothing is sent to this service. We skip the check if a
+                permanent opt-out applies or the required browser signals are
+                missing or invalid. For a check, our Worker sends the service
                 your connection IP, browser signals and connection details such as the
                 TLS version. Your browser never contacts it directly. The service uses
                 the IP only while it handles the request, which includes an IPBot
@@ -129,12 +132,18 @@ export default function PrivacyPage() {
                 random daily salt for up to 24 hours.
               </p>
               <p>
-                It stores the result for up to 30 days: one-way fingerprint hashes,
-                the verdict, and general values such as browser family, operating
-                system, graphics card, screen size, CPU cores, memory, time zone,
-                language and connection protocol. It also adds them to daily counts,
-                including how often each fingerprint hash was seen. We keep those
-                counts for up to 13 months.
+                The service may store a result for up to 30 days. This includes
+                one-way fingerprint hashes, the verdict, and general values such
+                as browser family, operating system, graphics card, screen size,
+                CPU cores, memory, time zone,
+                language and connection protocol. A saved site session does not
+                confirm that the service stored a result.
+              </p>
+              <p>
+                A result can be stored without being counted. The service checks
+                eligibility separately and excludes some repeat scans. Daily counts
+                include how often each fingerprint hash appears among eligible
+                checks. We keep these counts for up to 13 months.
               </p>
               <p>
                 <strong>Public statistics.</strong> We may publish aggregate statistics
@@ -144,9 +153,12 @@ export default function PrivacyPage() {
                 records or lists of fingerprint hashes.
               </p>
               <p>
-                If you do not opt in, nothing is sent to this service. Deleting the
-                server copy of a scan also deletes its record at this service. Daily
-                counts already recorded may remain until they expire.
+                When you request deletion, we also ask the service to remove any
+                record we can locate. Only “Session and analysis record removed”
+                confirms both removals. If the reply is delayed or missing, or
+                confirms only the deletion of the site session, removal of the
+                analysis record remains unconfirmed. Daily counts already recorded
+                may remain until they expire.
               </p>
             </DocumentSection>
 
