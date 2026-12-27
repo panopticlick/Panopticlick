@@ -41,8 +41,8 @@ const MAX_MESSAGES_PER_MINUTE = 8;
 
 /**
  * Interrogation-transcript chat surface. Multi-turn: the whole visible
- * conversation is replayed to the API each round. When a scan report exists,
- * its key numbers ride along so answers reference the visitor's actual case.
+ * conversation is replayed to the API each round. Case metrics are attached
+ * only after a separate, explicit per-conversation sharing choice.
  */
 export function ChatPanel({
   context,
@@ -57,6 +57,8 @@ export function ChatPanel({
     { id: 'opening', role: 'assistant', content: OPENING_STATEMENT },
   ]);
   const [input, setInput] = useState('');
+  // Separate from scan-storage consent; local-only is the safe default.
+  const [shareCase, setShareCase] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState('');
   const [failedRequest, setFailedRequest] = useState<FailedRequest | null>(null);
@@ -84,7 +86,7 @@ export function ChatPanel({
           conversation
             .filter((message) => message.id !== 'opening')
             .map<AIChatMessage>(({ role, content }) => ({ role, content })),
-          context
+          shareCase ? context : undefined
         );
         const content = response.message?.content?.trim();
         if (!content) throw new Error('The analysis desk returned an empty response.');
@@ -121,7 +123,7 @@ export function ChatPanel({
         setThinking(false);
       }
     },
-    [context]
+    [context, shareCase]
   );
 
   const send = useCallback(
@@ -156,10 +158,31 @@ export function ChatPanel({
           Interrogation transcript
         </span>
         <span className="font-mono text-xs text-ink-300">
-          {context?.entropyBits != null || context?.entropy != null
-            ? `case context: ${(context.entropyBits ?? context.entropy ?? 0).toFixed(1)} bits`
+          {shareCase && (context?.entropyBits != null || context?.entropy != null)
+            ? 'case summary will be shared'
             : 'no case file attached'}
         </span>
+      </div>
+
+      <div className="space-y-2 border-b border-paper-300 px-4 py-3 text-sm text-ink-200">
+        <p>Sending a question shares recent messages with Panopticlick and its AI provider. Keep personal information out of the chat.</p>
+        {context && (
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              checked={shareCase}
+              disabled={thinking}
+              onChange={(event) => {
+                setShareCase(event.target.checked);
+                // Do not replay answers that may contain previously shared case metrics.
+                setMessages([{ id: 'opening', role: 'assistant', content: OPENING_STATEMENT }]);
+                setFailedRequest(null);
+                setError('');
+              }}
+            />
+            <span>Also send this case’s estimates with each question (optional). These include entropy, uniqueness, ad value, defense score and personas. Changing this choice starts a new conversation.</span>
+          </label>
+        )}
       </div>
 
       <div

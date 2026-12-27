@@ -58,7 +58,12 @@ export function resetConsent(): void {
 
 export function subscribeConsent(listener: ConsentListener): () => void {
   listeners.add(listener);
+  const fromOtherTab = (event: StorageEvent) => {
+    if (event.key === CONSENT_STORAGE_KEY || event.key === null) listener(getConsent());
+  };
+  window.addEventListener('storage', fromOtherTab);
   return () => {
     listeners.delete(listener);
+    window.removeEventListener('storage', fromOtherTab);
   };
 }

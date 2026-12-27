@@ -158,7 +158,7 @@ export function getSessionToken(sessionId: string): string | null {
     const raw = window.localStorage.getItem(SESSION_TOKEN_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SessionTokenRecord>;
-    if (parsed.sessionId === sessionId && typeof parsed.token === 'string') {
+    if (parsed.sessionId === sessionId && typeof parsed.token === 'string' && parsed.token.trim()) {
       cachedSessionToken = { sessionId, token: parsed.token };
       return parsed.token;
     }
@@ -168,10 +168,14 @@ export function getSessionToken(sessionId: string): string | null {
   return null;
 }
 
-export function clearSessionToken(): void {
-  cachedSessionToken = null;
+export function clearSessionToken(sessionId?: string): void {
+  if (!sessionId || cachedSessionToken?.sessionId === sessionId) cachedSessionToken = null;
   if (typeof window === 'undefined') return;
   try {
+    if (sessionId) {
+      const raw = window.localStorage.getItem(SESSION_TOKEN_KEY);
+      if (!raw || JSON.parse(raw)?.sessionId !== sessionId) return;
+    }
     window.localStorage.removeItem(SESSION_TOKEN_KEY);
   } catch {
     // Nothing to clean up
@@ -250,8 +254,9 @@ async function apiRequest<T>(
     );
   }
 
-  if (endpoint === '/v1/privacy/opt-out' && response.ok && response.status !== 200) {
-    throw new APIError('Removal was not confirmed', 'INVALID_RESPONSE', response.status);
+  const needsReceipt = endpoint === '/v1/privacy/opt-out' || endpoint.startsWith('/v1/scan/');
+  if (needsReceipt && response.ok && response.status !== 200) {
+    throw new APIError('Request was not confirmed', 'INVALID_RESPONSE', response.status);
   }
 
   // Handle non-JSON responses
@@ -284,6 +289,21 @@ export const api = {
    * Scan endpoints
    */
   scan: {
+    /** Only check the named site session on an explicit user action. */
+    async status(sessionId: string): Promise<boolean> {
+      const token = getSessionToken(sessionId);
+      if (!token) throw new APIError('Missing session proof', 'SESSION_TOKEN_MISSING', 401);
+      const result = await apiRequest<{ exists: boolean; consentGiven?: number }>(
+        `/v1/scan/status/${encodeURIComponent(sessionId)}`,
+        { headers: { 'X-Session-Token': token }, cache: 'no-store' },
+      );
+      if (result?.exists === false) return false;
+      if (result?.exists !== true || result.consentGiven !== 1) {
+        throw new APIError('Session status unconfirmed', 'INVALID_RESPONSE', 200);
+      }
+      return true;
+    },
+
     /**
      * Submit a fingerprint scan
      */
@@ -294,6 +314,7 @@ export const api = {
         consent?: boolean;
         turnstileToken?: string;
         core?: CoreSignals | null;
+        onSessionReady?: (sessionId: string) => void;
       },
     ): Promise<{
       success: boolean;
@@ -316,7 +337,13 @@ export const api = {
         }),
       });
 
-      if (start.sessionToken) {
+      if (consent) {
+        if (start?.success !== true || typeof start.sessionId !== 'string' || !start.sessionId.trim() ||
+            typeof start.sessionToken !== 'string' || !start.sessionToken.trim()) {
+          throw new APIError('No usable session proof', 'SESSION_TOKEN_MISSING', 401);
+        }
+        // Pair the pending case and its ownership proof before any upload.
+        options?.onSessionReady?.(start.sessionId);
         storeSessionToken(start.sessionId, start.sessionToken);
       }
 
@@ -345,7 +372,7 @@ export const api = {
         componentComparisons: {},
       };
 
-      if (collect.hashes?.full) {
+      if (collect.success === true && collect.stored === true && collect.hashes?.full) {
         try {
           const stats = await apiRequest<{
             found: boolean;

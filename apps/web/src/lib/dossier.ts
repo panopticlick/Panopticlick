@@ -172,7 +172,7 @@ export function buildDossier(
           network.isDatacenter && 'datacenter',
         ]
           .filter(Boolean)
-          .join(', ') || 'residential / no anonymizer detected',
+          .join(', ') || 'No network classification confirmed',
       note: `Risk score ${network.riskScore}/100. Ad platforms price and filter on this.`,
       source: 'network',
     },
@@ -180,7 +180,7 @@ export function buildDossier(
       id: 'network-ip',
       label: 'IP address',
       value: `SHA-256 ${hashPreview(network.ipHash) ?? 'unavailable'}`,
-      note: 'We only ever hold the hash. The ad industry holds the address itself.',
+      note: 'The server processes the connection address. This report shows a shortened hash.',
       source: 'network',
     }
   );

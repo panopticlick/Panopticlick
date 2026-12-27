@@ -9,6 +9,9 @@ import { DossierSection } from '../src/components/home/dossier-section';
 
 const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
+  checkStatus: vi.fn(),
+  getSessionToken: vi.fn(),
+  consent: vi.fn(() => 'unset'),
   deleteSession: vi.fn(),
   clearSessionToken: vi.fn(),
   collectCore: vi.fn(async () => ({ schema: 'signals.v1', signals: {} })),
@@ -33,10 +36,11 @@ vi.mock('@panopticlick/valuation-engine', () => ({
 }));
 vi.mock('../src/lib/api-client', () => ({
   api: {
-    scan: { submit: mocks.submit },
+    scan: { submit: mocks.submit, status: mocks.checkStatus },
     privacy: { deleteSession: mocks.deleteSession },
   },
   clearSessionToken: mocks.clearSessionToken,
+  getSessionToken: mocks.getSessionToken,
 }));
 vi.mock('../src/lib/dossier', () => ({
   buildDossier: (_input: unknown, network: unknown) => network
@@ -44,7 +48,7 @@ vi.mock('../src/lib/dossier', () => ({
     : [],
 }));
 vi.mock('../src/lib/consent', () => ({
-  getConsent: () => 'unset',
+  getConsent: mocks.consent,
   consentAllowsStorage: () => false,
   subscribeConsent: () => () => {},
 }));
@@ -139,6 +143,9 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.clearAllMocks();
   mocks.submit.mockReset();
+  mocks.consent.mockReturnValue('unset');
+  mocks.getSessionToken.mockReset().mockReturnValue('synthetic-proof');
+  mocks.checkStatus.mockReset().mockResolvedValue(true);
   mocks.deleteSession.mockReset();
 });
 afterEach(() => {
@@ -165,6 +172,7 @@ describe('scan storage interpretation', () => {
     expect(mocks.submit.mock.calls[0]![1]).toEqual({
       consent: true,
       core: { schema: 'signals.v1', signals: {} },
+      onSessionReady: expect.any(Function),
     });
   });
 
@@ -247,6 +255,40 @@ describe('scan storage interpretation', () => {
     expect(stored().report).toEqual(mocks.report);
   });
 
+  it('stops at the session boundary if storage was declined while starting', async () => {
+    mocks.submit.mockImplementation(async (_input, options) => {
+      mocks.consent.mockReturnValue('denied');
+      options.onSessionReady('must-not-upload');
+      return syncedResponse;
+    });
+    mount();
+    start(true);
+    await readStatus('Server storage not confirmed');
+    expect(stored().sessionId).toBe('synthetic-local');
+    expect(mocks.deleteSession).not.toHaveBeenCalled();
+  });
+
+  it('does not overwrite a newer case in another tab when an old upload finishes', async () => {
+    let finish!: () => void;
+    const completion = new Promise<void>((resolve) => { finish = resolve; });
+    mocks.submit.mockImplementation(async (_input, options) => {
+      options.onSessionReady(syncedResponse.sessionId);
+      await completion;
+      return syncedResponse;
+    });
+    mount();
+    start(true);
+    await waitFor(() => expect(stored()?.sessionId).toBe(syncedResponse.sessionId));
+    const newer = { ...stored(), sessionId: 'newer-tab', apiStatus: 'synced' };
+    window.localStorage.setItem(key, JSON.stringify(newer));
+    await act(async () => finish());
+    await readStatus('stored on server for comparison');
+    expect(stored()).toEqual(newer);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear mock report' }));
+    expect(stored()).toEqual(newer);
+    expect(mocks.clearSessionToken).toHaveBeenCalledWith(syncedResponse.sessionId);
+  });
+
   it('reports only the session removal if analysis is unconfirmed', async () => {
     mocks.submit.mockResolvedValue(syncedResponse);
     mocks.deleteSession.mockResolvedValue({ analysisDeletionConfirmed: false });
@@ -257,6 +299,87 @@ describe('scan storage interpretation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete server copy' }));
     expect((await screen.findByRole('alert')).textContent).toContain('separate analysis record is unconfirmed');
     expect(screen.queryByText(/Session and analysis record removed/)).toBeNull();
+    expect(mocks.clearSessionToken).not.toHaveBeenCalled();
+    expect(stored()).toMatchObject({ sessionId: 'synthetic-remote', apiStatus: 'failed' });
+  });
+
+  it('recovers a paired pending case after a lost collect reply without submitting it again', async () => {
+    mocks.submit.mockImplementation(async (_input, options) => {
+      options.onSessionReady('paired-site-id');
+      throw new Error('interrupted');
+    });
+    const first = mount();
+    start(true);
+    await readStatus('Server storage not confirmed');
+    expect(stored()).toMatchObject({ sessionId: 'paired-site-id', apiStatus: 'pending' });
+    const savedAt = stored().savedAt;
+    first.unmount();
+    mount();
+    await readStatus('Server storage not confirmed');
+    expect(mocks.checkStatus).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Delete server copy' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Check server status' }));
+    await readStatus('stored on server for comparison');
+    expect(mocks.checkStatus).toHaveBeenCalledExactlyOnceWith('paired-site-id');
+    expect(mocks.submit).toHaveBeenCalledOnce();
+    expect(mocks.deleteSession).not.toHaveBeenCalled();
+    expect(stored()).toMatchObject({ savedAt, apiStatus: 'synced', network: null });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mocks.deleteSession.mockResolvedValue(confirmedRemoval);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete server copy' }));
+    await readStatus('Session and analysis record removed');
+    expect(mocks.deleteSession).toHaveBeenCalledExactlyOnceWith('paired-site-id');
+  });
+
+  it('does not treat a missing proof as absence or erase the case on cancelled reset', async () => {
+    seed('synced');
+    mocks.getSessionToken.mockReturnValue(null);
+    const prior = stored();
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    mount();
+    await readStatus('A server copy may still exist');
+    expect(screen.getByText(/Last reported as stored/)).toBeTruthy();
+    for (const name of ['Export from server', 'Delete server copy']) {
+      expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(true);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
+    expect(window.confirm).toHaveBeenCalledOnce();
+    expect(stored()).toEqual(prior);
+    expect(mocks.checkStatus).not.toHaveBeenCalled();
+    expect(mocks.deleteSession).not.toHaveBeenCalled();
+    expect(mocks.clearSessionToken).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'offline'])('does not delete a stale restored session on %s status', async (mode) => {
+    seed('synced');
+    if (mode === 'missing') mocks.checkStatus.mockResolvedValue(false);
+    else mocks.checkStatus.mockRejectedValue(new Error('offline'));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mount();
+    await readStatus('Last reported as stored');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete server copy' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/cannot confirm|could not be confirmed/);
+    expect(mocks.checkStatus).toHaveBeenCalledOnce();
+    expect(mocks.deleteSession).not.toHaveBeenCalled();
+    expect(mocks.clearSessionToken).not.toHaveBeenCalled();
+    expect(stored().sessionId).toBe('synthetic-local');
+  });
+
+  it('requires a fresh check on retry after losing a removal reply', async () => {
+    mocks.submit.mockResolvedValue(syncedResponse);
+    mocks.deleteSession.mockRejectedValueOnce(new Error('reply lost')).mockResolvedValueOnce(confirmedRemoval);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mount();
+    start(true);
+    await readStatus('stored on server for comparison');
+    const remove = () => fireEvent.click(screen.getByRole('button', { name: 'Delete server copy' }));
+    remove();
+    await screen.findByRole('alert');
+    expect(mocks.clearSessionToken).not.toHaveBeenCalled();
+    remove();
+    await readStatus('Session and analysis record removed');
+    expect(mocks.checkStatus).toHaveBeenCalledExactlyOnceWith('synthetic-remote');
+    expect(mocks.checkStatus.mock.invocationCallOrder[0]).toBeLessThan(mocks.deleteSession.mock.invocationCallOrder[1]!);
   });
 
   it('keeps successful sync and acknowledged deletion distinct from local-only', async () => {

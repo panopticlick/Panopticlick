@@ -6,7 +6,7 @@ export const scanGuide = {
   local: 'Opening the page does not run a scan or grant consent. Use the browser you want to check. Choose Local-only or leave server storage unchecked, then select Authorize the investigation. JavaScript is needed for the scan. You can read this guide without it.',
   evidence: 'The Dossier lists signals your browser exposed during this check, such as screen size, language and canvas rendering. A blocked or missing signal is inconclusive. The entropy score and “1 in N” come from a model. They cannot identify a person, prove tracking or show how many visitors actually match. The simulated ad price illustrates a cost per thousand impressions. No bid, sale or earnings occurred.',
   limits: 'An assistant opening this page cannot measure your browser or IP address, run your fingerprint scan remotely or retrieve a private report. There is no public report lookup. A local report may reopen in the same browser.',
-  location: 'In the completed case summary, find Session and read the Storage line. Keep this browser open while you check it. A reopened report shows saved information. It cannot verify the current server state.',
+  location: 'In the completed case summary, find Session and read the Storage line. Keep this browser open while you check it. A reopened report shows saved information. If Check server status is available, use it to verify the site session without uploading another scan. Missing access does not prove that no copy exists.',
   outcomes: [
     {
       label: 'Local-only (nothing uploaded)',
@@ -36,9 +36,9 @@ export const scanGuide = {
     },
     {
       label: 'Server deletion could not be confirmed',
-      detail: 'A pending request is not a deletion receipt. Keep the original browser and case open. Retry Delete server copy later if available. Do not clear site data or choose Scan again first. If the control is unavailable or the message persists, use the privacy contact.',
+      detail: 'A pending request is not a deletion receipt. Keep the original browser and case open. Use Check server status before retrying Delete server copy. A missing session cannot prove that all copies are gone. Do not clear site data or choose Scan again first. If the control is unavailable or the message persists, use the privacy contact.',
     },
   ],
   controls: 'Use Privacy choices in the footer to change the default for future scans. It does not delete a saved session. Scan again only clears the local case. The server export excludes the separate analysis record.',
-  sharing: 'Share only the public guide link and the exact status wording. Keep reports, screenshots, session IDs, tokens, IP addresses, hashes and individual signal values private. Black bars hide details on screen but do not sanitize a download.',
+  sharing: 'Share only the public guide link and the exact status wording. Keep reports, screenshots, session IDs, tokens, IP addresses, hashes and individual signal values private. Black bars hide details on screen but do not sanitize a download. Online chat sends recent messages. Sharing case estimates requires a separate opt-in.',
 };

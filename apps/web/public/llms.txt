@@ -10,13 +10,13 @@ Cite [Panopticlick](https://panopticlick.org/) and the relevant guide. Public gu
 - An assistant cannot measure the user's browser or IP address by opening a URL, remotely run the user's fingerprint scan, or look up a private report. There is no public report API or MCP tool. Do not submit a scan, opt into storage, export data or request deletion for the user.
 - Ask only for the wording under Session → Storage in the completed case summary. Never ask for a session ID, token, IP address, hash, fingerprint, screenshot or report file.
 - Local-only means a fresh scan stayed in that browser. A stored session confirms site storage only. Permanent opt-out prevents a new session for the matching scan. Unconfirmed storage means a server copy may exist.
-- [Check a deletion](https://panopticlick.org/scan/#withdrawal) before describing its outcome. Site removal alone leaves separate analysis removal unconfirmed. Keep the original browser and case open if deletion is uncertain. Scan again clears local access.
+- [Check a deletion](https://panopticlick.org/scan/#withdrawal) before describing its outcome. Site removal alone leaves separate analysis removal unconfirmed. Keep the original browser and case open if deletion is uncertain. Use Check server status when available. Missing access cannot establish deletion. Scan again clears local access.
 - Entropy and “1 in N” are estimates. Ad prices are simulated. None of these results establishes identity or proves that a visitor was tracked.
 
 ## Primary tools
 
 - [Browser fingerprint test](https://panopticlick.org/): Run the main investigation and see the browser signals, modeled uniqueness, simulated advertising value, and defense summary.
-- [Detailed fingerprint scan](https://panopticlick.org/scan/): Run the check in your own browser with JavaScript. Review available signals in the redacted dossier. Server storage requires opt-in.
+- [Detailed fingerprint scan](https://panopticlick.org/scan/): Run the check in your own browser with JavaScript. Review available signals in the redacted dossier. Server storage requires opt-in. Attaching case metrics to online chat requires a separate choice.
 - [WebRTC leak test](https://panopticlick.org/tests/webrtc/): Check the IP candidates WebRTC exposes in the current browser session.
 - [DNS leak test](https://panopticlick.org/tests/dns/): Understand why the device resolver cannot be identified here. An inconclusive result cannot verify a VPN.
 - [Ad and tracker blocker test](https://panopticlick.org/tests/blocker/): Test first-party bait resources that resemble common tracker paths without loading the real third-party trackers.

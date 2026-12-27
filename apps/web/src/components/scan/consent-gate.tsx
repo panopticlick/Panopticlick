@@ -68,6 +68,9 @@ export function ConsentGate() {
           {storeData ? 'Server storage requested' : 'Local scan'}
         </span>
       </div>
+      <p className="text-sm leading-relaxed text-ink-200">
+        Online chat is optional. Any case details require a separate opt-in in the chat.
+      </p>
       <details className="border-t border-paper-300 pt-3 text-sm">
         <summary className="cursor-pointer font-bold">What can this browser reveal?</summary>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">

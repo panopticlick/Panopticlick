@@ -231,7 +231,9 @@ export default function PrivacyPage() {
               <p>
                 Use Delete server copy in the original browser before clearing the case.
                 This requires the ownership token issued with that session. A session
-                ID alone is insufficient. If only site removal is confirmed, removal
+                ID alone is insufficient. Check server status uses the original session
+                token to check for a saved site session. It never re-sends the scan.
+                If only site removal is confirmed, removal
                 of a separate analysis record remains unconfirmed.{' '}
                 <Link prefetch={false} href="/scan/#withdrawal" className="marker-link">Check your deletion message</Link>
                 {' '}or contact us for help. Keep your report and token private.
@@ -279,12 +281,12 @@ export default function PrivacyPage() {
                 audience analytics scripts.
               </p>
               <p>
-                If you choose to send a question to the analysis agent, the current
-                chat transcript and a compact case context (such as entropy, modeled
-                CPM, defense score, personas, and uniqueness) are sent through our
-                Worker to OpenRouter so it can produce the answer. This happens only
-                after you submit a chat question, but it is separate from the scan
-                storage choice. Do not include names, contact details, or other
+                When you send a question, recent messages go through our Worker to
+                OpenRouter. Case details are not included unless you separately opt in for that case.
+                This shares estimates of entropy, uniqueness, CPM, defense score and
+                personas with each question. Changing that choice starts a new
+                conversation. Chat is separate from scan storage.
+                Do not include names, contact details, or other
                 sensitive information in chat. Upstream processing and retention are
                 governed by OpenRouter and the model provider it selects.
               </p>

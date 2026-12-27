@@ -10,7 +10,7 @@ import { SectionShell } from "./section-shell";
 interface CheckLine {
   label: string;
   value: string;
-  protected: boolean;
+  protected: boolean | null;
 }
 
 /**
@@ -18,7 +18,8 @@ interface CheckLine {
  * browser defenses and followed by actions rather than left as a vanity grade.
  */
 export function DefenseSection() {
-  const { hasResult, report } = useScanContext();
+  const { hasResult, report, network } = useScanContext();
+  const networkAssessed = typeof network?.isVPN === 'boolean' && typeof network?.isTor === 'boolean';
   const reducedMotion = useReducedMotion();
   const defenses = report?.defenses;
   const score = defenses?.score ?? 0;
@@ -35,8 +36,8 @@ export function DefenseSection() {
           label: "Ad and tracker blocking",
           value: defenses.adBlocker.detected
             ? `${defenses.adBlocker.strength} blocking detected`
-            : "No blocker detected",
-          protected: defenses.adBlocker.detected,
+            : "Not verified by this scan — run the blocker test",
+          protected: defenses.adBlocker.detected ? true : null,
         },
         {
           label: "Privacy preference signals",
@@ -63,16 +64,16 @@ export function DefenseSection() {
         },
         {
           label: "Network exposure",
-          value:
-            defenses.networkPrivacy.vpnDetected ||
-            defenses.networkPrivacy.torDetected
-              ? defenses.networkPrivacy.torDetected
-                ? "Tor signal detected"
-                : "VPN signal detected"
-              : "Direct network profile",
-          protected:
-            defenses.networkPrivacy.vpnDetected ||
-            defenses.networkPrivacy.torDetected,
+          value: !networkAssessed
+            ? "Not assessed — local report has no network intelligence"
+            : defenses.networkPrivacy.torDetected
+              ? "Tor signal detected"
+              : defenses.networkPrivacy.vpnDetected
+                ? "VPN signal detected"
+                : "No VPN or Tor signal detected by the network check",
+          protected: networkAssessed
+            ? defenses.networkPrivacy.vpnDetected || defenses.networkPrivacy.torDetected
+            : null,
         },
       ]
     : [];
@@ -91,7 +92,7 @@ export function DefenseSection() {
         <div className="flex min-h-64 flex-col justify-between rounded-sm border-2 border-ink bg-paper p-6">
           <div>
             <p className="font-mono text-xs uppercase tracking-widest text-ink-300">
-              Protection score
+              Modeled protection score
             </p>
             <div className="mt-3 flex items-end gap-2">
               <span className="font-mono text-6xl font-bold leading-none">
@@ -102,7 +103,7 @@ export function DefenseSection() {
             <div
               className="mt-5 h-4 overflow-hidden rounded-sm bg-paper-200"
               role="progressbar"
-              aria-label="Browser protection score"
+              aria-label="Modeled browser protection score"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={score}
@@ -118,6 +119,9 @@ export function DefenseSection() {
                 }}
               />
             </div>
+            {!networkAssessed && (
+              <p className="mt-3 text-sm text-ink-200">This score is an estimate. The scan has no network assessment. Use the separate blocker test to check blocking.</p>
+            )}
           </div>
           <Stamp
             variant={score >= 60 ? "protected" : "exposed"}
@@ -144,12 +148,14 @@ export function DefenseSection() {
                 </div>
                 <span
                   className={
-                    check.protected
-                      ? "font-mono text-xs uppercase tracking-wider text-alert-green"
-                      : "font-mono text-xs uppercase tracking-wider text-alert-red"
+                    check.protected === null
+                      ? "font-mono text-xs uppercase tracking-wider text-ink-200"
+                      : check.protected
+                        ? "font-mono text-xs uppercase tracking-wider text-alert-green"
+                        : "font-mono text-xs uppercase tracking-wider text-alert-red"
                   }
                 >
-                  {check.protected ? "resisted" : "exposed"}
+                  {check.protected === null ? "Modeled" : check.protected ? "resisted" : "exposed"}
                 </span>
               </li>
             ))}

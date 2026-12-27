@@ -113,6 +113,10 @@ function CaseSummary() {
     restoredAt,
     exporting,
     deleting,
+    checking,
+    hasProof,
+    statusChecked,
+    checkServer,
     reset,
     downloadReport,
     exportFromServer,
@@ -122,6 +126,20 @@ function CaseSummary() {
   const [privacyNotice, setPrivacyNotice] = useState("");
 
   if (!report) return null;
+
+  const busy = checking || exporting || deleting;
+  const canManage = apiStatus === "synced" && hasProof;
+  const localScan = apiStatus === "local-only" && source === "live" && sessionId !== null;
+  const uncertain = !privacyNotice && !localScan && apiStatus !== "opted-out";
+  const storageLabel = apiStatus === "opted-out"
+    ? "No new session stored. Your permanent opt-out is active. This does not confirm deletion of earlier scans."
+    : apiStatus === "synced"
+      ? statusChecked && hasProof
+        ? "stored on server for comparison"
+        : "Last reported as stored on server for comparison. Current storage is unconfirmed."
+      : privacyNotice
+        ? "Session and analysis record removed"
+        : localScan ? "local-only (nothing uploaded)" : "Server storage not confirmed";
 
   const stats = [
     {
@@ -164,8 +182,7 @@ function CaseSummary() {
           {restoredAt
             ? ` (saved ${new Date(restoredAt).toLocaleString()})`
             : ""}
-          . Run a new scan any time — evidence goes stale as your browser
-          updates.
+          . These are saved results. Reopening them does not check current server storage.
         </p>
       )}
 
@@ -215,19 +232,16 @@ function CaseSummary() {
           <div className="font-mono text-xs uppercase tracking-wider text-ink-300">
             Session
           </div>
-          <div className="break-all font-mono">{sessionId ?? "No active session"}</div>
+          <div className="break-all font-mono">{sessionId ?? "No session ID available"}</div>
           <div className="mt-1 font-mono text-xs text-ink-300" aria-live="polite">
-            Storage:{" "}
-            {apiStatus === "opted-out"
-              ? "No new session stored. Your permanent opt-out is active. This does not confirm deletion of earlier scans."
-              : apiStatus === "synced"
-              ? "stored on server for comparison"
-              : apiStatus === "local-only" && privacyNotice
-                ? "Session and analysis record removed"
-                : apiStatus === "local-only" && source === "live" && sessionId !== null
-                  ? "local-only (nothing uploaded)"
-                  : "Server storage not confirmed"}
+            Storage: {storageLabel}
           </div>
+          {uncertain && !hasProof && (
+            <p className="mt-2 text-sm leading-relaxed">
+              This browser lacks matching session access. A server copy may still exist.{" "}
+              <a href="/privacy/" className="marker-link">Get privacy help</a>
+            </p>
+          )}
           <a href="/scan/#storage" className="marker-link mt-2 inline-block">
             What does this status mean?
           </a>
@@ -236,19 +250,24 @@ function CaseSummary() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {uncertain && hasProof && !statusChecked && (
+            <Button variant="outline" disabled={busy} onClick={() => void checkServer()}>
+              {checking ? "Checking…" : "Check server status"}
+            </Button>
+          )}
           <Button variant="primary" onClick={downloadReport}>
             Download report
           </Button>
           <Button
             variant="outline"
-            disabled={apiStatus !== "synced" || exporting}
+            disabled={!canManage || busy}
             onClick={exportFromServer}
           >
             {exporting ? "Exporting…" : "Export from server"}
           </Button>
           <Button
             variant="outline"
-            disabled={apiStatus !== "synced" || deleting}
+            disabled={!canManage || busy}
             onClick={() => {
               if (
                 !window.confirm(
@@ -268,7 +287,12 @@ function CaseSummary() {
           >
             {deleting ? "Deleting…" : "Delete server copy"}
           </Button>
-          <Button variant="ghost" onClick={reset}>
+          <Button variant="ghost" disabled={busy} onClick={() => {
+            if (uncertain && !window.confirm(
+              "Scan again clears this local report and its access token. You may lose the ability to check or delete a server copy. Clear local access?"
+            )) return;
+            reset();
+          }}>
             Scan again
           </Button>
         </div>

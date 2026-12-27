@@ -3,6 +3,7 @@ import {
   APIError,
   api,
   clearSessionToken,
+  getSessionToken,
   storeSessionToken,
 } from '../src/lib/api-client';
 
@@ -86,6 +87,70 @@ describe('AI rolling-deploy compatibility', () => {
     ).toMatchObject({
       prompt: 'latest question',
     });
+  });
+});
+
+describe('interrupted scan recovery', () => {
+  it('pairs the pending case before collection and never replays a lost request', async () => {
+    const onSessionReady = vi.fn();
+    const requests = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ success: true, sessionId: 'owner', sessionToken: 'proof' }))
+      .mockImplementationOnce(async () => {
+        expect(onSessionReady).toHaveBeenCalledExactlyOnceWith('owner');
+        expect(getSessionToken('owner')).toBe('proof');
+        throw new Error('reply lost');
+      });
+    vi.stubGlobal('fetch', requests);
+    await expect(api.scan.submit({} as never, { consent: true, onSessionReady })).rejects.toMatchObject({
+      code: 'API_UNAVAILABLE',
+    });
+    expect(requests).toHaveBeenCalledTimes(2);
+    expect(getSessionToken('owner')).toBe('proof');
+    expect(getSessionToken('another')).toBeNull();
+  });
+
+  it('does not upload a fingerprint without usable recovery proof', async () => {
+    const requests = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({ success: true, sessionId: 'one', sessionToken: '' }),
+    );
+    vi.stubGlobal('fetch', requests);
+    await expect(api.scan.submit({} as never, { consent: true })).rejects.toMatchObject({
+      code: 'SESSION_TOKEN_MISSING',
+    });
+    expect(requests).toHaveBeenCalledOnce();
+  });
+
+  it('checks only the paired session once, without uploading or caching', async () => {
+    storeSessionToken('paired', 'proof');
+    const requests = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ exists: true, consentGiven: 1 }));
+    vi.stubGlobal('fetch', requests);
+    await expect(api.scan.status('another')).rejects.toMatchObject({ code: 'SESSION_TOKEN_MISSING' });
+    expect(requests).not.toHaveBeenCalled();
+    await expect(api.scan.status('paired')).resolves.toBe(true);
+    expect(requests).toHaveBeenCalledOnce();
+    expect(requests.mock.calls[0]?.[0]).toMatch(/\/v1\/scan\/status\/paired$/);
+    expect(requests.mock.calls[0]?.[1]).toMatchObject({
+      cache: 'no-store', headers: { 'X-Session-Token': 'proof' },
+    });
+    expect(requests.mock.calls[0]?.[1]?.body).toBeUndefined();
+  });
+
+  it.each([[200, {}], [200, { exists: true }], [202, { exists: true, consentGiven: 1 }]] as const)(
+    'rejects ambiguous session status %i %j without discarding access', async (status, data) => {
+      storeSessionToken('paired', 'proof');
+      vi.stubGlobal('fetch', async () => Response.json(data, { status }));
+      await expect(api.scan.status('paired')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+      expect(getSessionToken('paired')).toBe('proof');
+    },
+  );
+
+  it('does not compare an opted-out result', async () => {
+    const requests = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ success: true, sessionId: 'owner', sessionToken: 'proof' }))
+      .mockResolvedValueOnce(Response.json({ success: true, stored: false, hashes: { full: 'synthetic' }, report: {} }));
+    vi.stubGlobal('fetch', requests);
+    await expect(api.scan.submit({} as never, { consent: true })).resolves.toMatchObject({ stored: false });
+    expect(requests).toHaveBeenCalledTimes(2);
   });
 });
 
