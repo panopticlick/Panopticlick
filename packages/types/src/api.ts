@@ -48,6 +48,8 @@ export interface ScanCollectRequest {
 
 export interface ScanCollectResponse {
   success: boolean;
+  /** Site session only. Background analysis completes independently. */
+  stored?: boolean;
   analysisId?: string;
   report: ValuationReport;
   hashes?: {
@@ -237,6 +239,7 @@ export interface OptOutRequest {
 
 export interface OptOutResponse {
   success: boolean;
+  analysisDeletionConfirmed?: boolean;
   message: string;
   deletedCount?: {
     sessions: number;

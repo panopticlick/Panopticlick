@@ -8,6 +8,7 @@
 import type {
   FingerprintPayload,
   NetworkIntelligence,
+  OptOutResponse,
   RTBSimulateResponse,
   ScanStartResponse,
   ValuationReport,
@@ -249,6 +250,10 @@ async function apiRequest<T>(
     );
   }
 
+  if (endpoint === '/v1/privacy/opt-out' && response.ok && response.status !== 200) {
+    throw new APIError('Removal was not confirmed', 'INVALID_RESPONSE', response.status);
+  }
+
   // Handle non-JSON responses
   const contentType = response.headers.get('content-type');
   if (!contentType?.includes('application/json')) {
@@ -292,6 +297,7 @@ export const api = {
       },
     ): Promise<{
       success: boolean;
+      stored?: boolean;
       sessionId: string;
       report: ValuationReport;
       comparison: ComparisonStats;
@@ -317,6 +323,7 @@ export const api = {
       // Collect fingerprint
       const collect = await apiRequest<{
         success: boolean;
+        stored?: boolean;
         report: ValuationReport;
         hashes?: { full: string; hardware: string; software: string };
       }>('/v1/scan/collect', {
@@ -366,6 +373,7 @@ export const api = {
 
       return {
         success: collect.success,
+        stored: collect.stored,
         sessionId: start.sessionId,
         report: collect.report,
         comparison,
@@ -567,6 +575,7 @@ export const api = {
       success: boolean;
       deletedCount: { sessions: number; fingerprints: number };
       permanentOptOut: boolean;
+      analysisDeletionConfirmed: boolean;
       message: string;
     }> {
       const token = getSessionToken(sessionId);
@@ -578,7 +587,7 @@ export const api = {
         );
       }
 
-      return apiRequest('/v1/privacy/opt-out', {
+      const receipt = await apiRequest<OptOutResponse & { permanentOptOut: boolean }>('/v1/privacy/opt-out', {
         method: 'POST',
         headers: { 'X-Session-Token': token },
         body: JSON.stringify({
@@ -586,6 +595,15 @@ export const api = {
           reason: 'Deleted from the case summary',
         }),
       });
+      if (receipt?.success !== true || receipt.deletedCount?.sessions !== 1 ||
+          receipt.permanentOptOut !== false || typeof receipt.analysisDeletionConfirmed !== 'boolean') {
+        throw new APIError('Removal was not confirmed', 'INVALID_RESPONSE', 200);
+      }
+      return {
+        ...receipt,
+        deletedCount: receipt.deletedCount,
+        analysisDeletionConfirmed: receipt.analysisDeletionConfirmed,
+      };
     },
   },
 };

@@ -86,8 +86,7 @@ describe('session-scoped routes', () => {
 
   it('withdraws consent only after ownership proof and deletes the session', async () => {
     const db = createMockD1([
-      [/UPDATE sessions SET consent_given = \? WHERE id = \?/, { changes: 1 }],
-      [/DELETE FROM sessions WHERE id = \? AND consent_given = 0/, { changes: 1 }],
+      [/DELETE FROM sessions WHERE id IN/, { changes: 1, all: [{ id: SESSION_ID }] }],
     ]);
     const { env } = createMockEnv({ db, SESSION_TOKEN_SECRET: SECRET });
 
@@ -105,11 +104,10 @@ describe('session-scoped routes', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(db.sqlLog()).toEqual([
-      // The analysis service copy is looked up (and deleted) before the session goes.
-      'SELECT ref FROM core_refs WHERE session_id = ?',
-      'UPDATE sessions SET consent_given = ? WHERE id = ?',
-      'DELETE FROM sessions WHERE id = ? AND consent_given = 0',
-    ]);
+    await expect(response.json()).resolves.toMatchObject({
+      consent: false, analysisDeletionConfirmed: false, message: expect.stringContaining('unconfirmed'),
+    });
+    expect(db.sqlLog()[0]).toBe('SELECT ref FROM core_refs WHERE session_id = ?');
+    expect(db.sqlLog()[1]).toContain('DELETE FROM sessions WHERE id IN');
   });
 });

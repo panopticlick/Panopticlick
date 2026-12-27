@@ -12,6 +12,7 @@ import { authorizeSession, mintSessionToken, sessionAuthError } from '../service
 import { ScanStartSchema, ScanCollectSchema, validateRequest } from '../schemas/validation';
 import type {
   FingerprintPayload,
+  EntropyTier,
   ScanStartResponse,
   ScanCollectRequest,
   ScanCollectResponse,
@@ -22,6 +23,15 @@ import type {
 type ScanStartResponseWithToken = ScanStartResponse & { sessionToken?: string };
 
 const scan = new Hono<{ Bindings: Env }>();
+
+// Migration 002 uses rarity labels for the same five ordered bands.
+export const storedTier = {
+  low: 'common',
+  medium: 'uncommon',
+  high: 'rare',
+  very_high: 'very_rare',
+  unique: 'unique',
+} as const satisfies Record<EntropyTier, string>;
 
 /**
  * POST /scan/start
@@ -176,7 +186,8 @@ scan.post('/collect', async (c) => {
       .first();
 
     // Store session if consent given
-    if (consent && !optedOut) {
+    const stored = consent === true && !optedOut;
+    if (stored) {
       await storeSession(c.env.DB, {
         sessionId,
         fingerprintHash: hashes.fullHash,
@@ -211,7 +222,7 @@ scan.post('/collect', async (c) => {
           sessionId,
           hashes.fullHash,
           report.entropy.totalBits,
-          report.entropy.tier,
+          storedTier[report.entropy.tier],
           entropyComponents.length
         )
         .run();
@@ -252,6 +263,7 @@ scan.post('/collect', async (c) => {
 
     const response: ScanCollectResponse = {
       success: true,
+      stored,
       report,
       hashes: {
         full: hashes.fullHash,

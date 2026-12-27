@@ -75,7 +75,7 @@ describe('POST /v1/privacy/opt-out', () => {
     const token = await mintSessionToken(sessionId, SECRET);
     const db = createMockD1([
       [/SELECT fingerprint_hash FROM sessions WHERE id = \?/, { first: { fingerprint_hash: 'shared-hash' } }],
-      [/DELETE FROM sessions WHERE id = \?/, { changes: 1 }],
+      [/DELETE FROM sessions WHERE id IN/, { changes: 1, all: [{ id: sessionId }] }],
       [/SELECT COUNT\(\*\) AS count FROM sessions WHERE fingerprint_hash = \?/, { first: { count: 1 } }],
     ]);
     const { env } = createMockEnv({ db, SESSION_TOKEN_SECRET: SECRET });
@@ -99,7 +99,7 @@ describe('POST /v1/privacy/opt-out', () => {
 
     expect(response.status).toBe(200);
     expect(
-      db.calls.filter((call) => call.sql === 'DELETE FROM sessions WHERE id = ?')
+      db.calls.filter((call) => call.sql.includes('DELETE FROM sessions WHERE id IN'))
     ).toHaveLength(1);
     expect(
       db.sqlLog().some((sql) => sql === 'DELETE FROM sessions WHERE fingerprint_hash = ?')

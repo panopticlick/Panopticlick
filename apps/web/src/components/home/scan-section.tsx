@@ -227,12 +227,14 @@ function CaseSummary() {
             Session
           </div>
           <div className="break-all font-mono">{sessionId ?? "local only"}</div>
-          <div className="mt-1 font-mono text-xs text-ink-300">
+          <div className="mt-1 font-mono text-xs text-ink-300" aria-live="polite">
             Storage:{" "}
-            {apiStatus === "synced"
+            {apiStatus === "opted-out"
+              ? "No session stored. Your permanent opt-out is active."
+              : apiStatus === "synced"
               ? "stored on server for comparison"
               : apiStatus === "local-only" && privacyNotice
-                ? "Server copy deleted; this report stays only in this browser"
+                ? "Session and analysis record removed"
                 : apiStatus === "local-only" && source === "live" && sessionId !== null
                   ? "local-only (nothing uploaded)"
                   : "Server storage not confirmed"}
@@ -263,7 +265,7 @@ function CaseSummary() {
               void deleteFromServer().then((deleted) => {
                 if (deleted) {
                   setPrivacyNotice(
-                    "The server copy was deleted. This report now remains only on this device."
+                    "Your local report is still available on this device."
                   );
                 }
               });

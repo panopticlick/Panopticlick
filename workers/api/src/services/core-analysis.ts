@@ -30,7 +30,7 @@ export function readCoreSignals(rawBody: unknown): CoreSignals | null {
   const core = isPlainObject(rawBody) ? rawBody.core_signals : undefined;
   if (!isPlainObject(core)) return null;
   const { schema, signals } = core;
-  if (typeof schema !== 'string' || !isPlainObject(signals)) return null;
+  if (schema !== 'signals.v1' || !isPlainObject(signals)) return null;
   if (new TextEncoder().encode(JSON.stringify(core)).byteLength > MAX_CORE_SIGNALS_BYTES) {
     return null;
   }
@@ -51,28 +51,60 @@ async function deleteCoreObservations(env: Env, refs: string[]): Promise<void> {
       body: JSON.stringify({ refs: refs.slice(i, i + DELETE_BATCH_SIZE) }),
       signal: AbortSignal.timeout(DELETE_TIMEOUT_MS),
     }).catch(() => null);
-    if (!response?.ok) {
+    if (response?.status !== 200) {
       throw new Error(`Analysis service deletion failed (${response?.status ?? 'unreachable'})`);
+    }
+    const receipt: unknown = await response.json().catch(() => null);
+    // A repeated removal may legitimately acknowledge zero remaining matches.
+    if (!isPlainObject(receipt) || receipt.api_version !== 'v1' ||
+        typeof receipt.request_id !== 'string' || !receipt.request_id.trim() ||
+        typeof receipt.deleted !== 'number' || !Number.isSafeInteger(receipt.deleted) ||
+        receipt.deleted < 0) {
+      throw new Error('Analysis service removal was not confirmed');
     }
   }
 }
 
 /**
- * Delete the analysis service copies of these sessions, then forget their references.
- * Call it before deleting the sessions, and keep them if it throws.
+ * Both withdrawal routes verify ownership before entering here. Keep references
+ * until the service has acknowledged removal and the site deletion is proven.
  */
-export async function deleteSessionCoreCopies(env: Env, sessionIds: string[]): Promise<void> {
-  const found: Array<{ sessionId: string; ref: string }> = [];
-  for (const sessionId of sessionIds) {
+export async function withdrawSessions(env: Env, sessionIds: string[]) {
+  const targets: Array<{ sessionId: string; ref: string | null }> = [];
+  for (const sessionId of new Set(sessionIds)) {
     const row = await env.DB.prepare('SELECT ref FROM core_refs WHERE session_id = ?')
       .bind(sessionId)
       .first<{ ref: string }>();
-    if (row?.ref) found.push({ sessionId, ref: row.ref });
+    if (row && !CORE_REF_PATTERN.test(row.ref)) throw new Error('Invalid removal reference');
+    targets.push({ sessionId, ref: row?.ref ?? null });
   }
-  await deleteCoreObservations(env, found.map((row) => row.ref));
-  for (const { sessionId } of found) {
-    await env.DB.prepare('DELETE FROM core_refs WHERE session_id = ?').bind(sessionId).run();
+  const refs = targets.flatMap(({ ref }) => ref ? [ref] : []);
+  await deleteCoreObservations(env, refs);
+
+  // Compare the entire set in the DELETE itself. A late reference or a missing
+  // session blocks the whole request. RETURNING excludes cascading child rows.
+  const deleted = await env.DB.prepare(`
+    WITH targets(id, expected) AS (VALUES ${targets.map(() => '(?, ?)').join(', ')})
+    DELETE FROM sessions WHERE id IN (SELECT id FROM targets)
+      AND (SELECT COUNT(*) FROM targets t
+           JOIN sessions s ON s.id = t.id
+           LEFT JOIN core_refs r ON r.session_id = t.id
+           WHERE r.ref IS t.expected) = ?
+    RETURNING id
+  `).bind(...targets.flatMap(({ sessionId, ref }) => [sessionId, ref]), targets.length)
+    .all<{ id: string }>();
+  if (!deleted.success || !deleted.meta.changes || deleted.results.length !== targets.length) {
+    return null;
   }
+  for (const { sessionId, ref } of targets) {
+    if (ref) await forgetRef(env.DB, sessionId, ref);
+  }
+  return { sessions: deleted.results.length, analysisDeletionConfirmed: refs.length === targets.length };
+}
+
+async function forgetRef(db: D1Database, sessionId: string, ref: string) {
+  await db.prepare('DELETE FROM core_refs WHERE session_id = ? AND ref = ?')
+    .bind(sessionId, ref).run();
 }
 
 /** Remember which stored observation belongs to a session, unless that session is already gone. */
@@ -85,7 +117,7 @@ async function saveCoreRef(db: D1Database, sessionId: string, ref: string): Prom
       )
       .bind(sessionId, ref, sessionId)
       .run();
-    return result.success && result.meta?.changes !== 0;
+    return result.success && result.meta?.changes === 1;
   } catch {
     return false;
   }
@@ -121,7 +153,15 @@ export async function runCoreAnalysis(input: {
     const ref = result.hashes?.bronze;
     if (result.stored !== true || !ref || !CORE_REF_PATTERN.test(ref)) return;
     if (!(await saveCoreRef(env.DB, sessionId, ref))) {
-      await deleteCoreObservations(env, [ref]);
+      // A late response can outlive its session. Preserve the real reference
+      // for recovery if the compensating removal is not acknowledged.
+      try {
+        await deleteCoreObservations(env, [ref]);
+      } catch (error) {
+        await env.DB.prepare('INSERT OR IGNORE INTO core_refs (session_id, ref) VALUES (?, ?)')
+          .bind(sessionId, ref).run();
+        throw error;
+      }
       console.warn('[core-analysis] reference not saved; stored copy deleted');
     }
   } catch (err) {

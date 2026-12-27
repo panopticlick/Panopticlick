@@ -61,10 +61,11 @@ export function createMockD1(routes: D1Route[] = []): MockD1 {
         },
         async all<T = unknown>() {
           record();
+          const result = outcome();
           return {
-            results: (outcome().all ?? []) as T[],
+            results: (result.all ?? []) as T[],
             success: true,
-            meta: { changes: 0 },
+            meta: { changes: result.changes ?? 0 },
           };
         },
         async run() {

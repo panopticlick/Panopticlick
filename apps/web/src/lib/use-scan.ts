@@ -47,7 +47,7 @@ export interface ScanController {
   dossier: DossierEntry[];
   network: NetworkIntelligence | null;
   sessionId: string | null;
-  apiStatus: ApiStatus;
+  apiStatus: ApiStatus | 'opted-out';
   error: string | null;
   /** User opted in to server-side storage for this scan */
   storeData: boolean;
@@ -141,7 +141,7 @@ export function useScan(): ScanController {
   const [dossier, setDossier] = useState<DossierEntry[]>([]);
   const [network, setNetwork] = useState<NetworkIntelligence | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [apiStatus, setApiStatus] = useState<ApiStatus>('idle');
+  const [apiStatus, setApiStatus] = useState<ScanController['apiStatus']>('idle');
   const [error, setError] = useState<string | null>(null);
   const [storeData, setStoreData] = useState(false);
   const [consentLocked, setConsentLocked] = useState(false);
@@ -256,16 +256,20 @@ export function useScan(): ScanController {
             consent: true,
             ...(core ? { core } : {}),
           });
+          if (response.success !== true || typeof response.stored !== 'boolean') {
+            throw new Error('Missing storage confirmation');
+          }
           const syncedDossier = buildDossier(fingerprint, response.network);
 
           setReport(response.report);
           setDossier(syncedDossier);
           setNetwork(response.network);
-          setSessionId(response.sessionId);
-          setApiStatus('synced');
+          setSessionId(response.stored ? response.sessionId : null);
+          setApiStatus(response.stored ? 'synced' : 'opted-out');
+          if (!response.stored) clearSessionToken();
           writeStoredScan({
-            sessionId: response.sessionId,
-            apiStatus: 'synced',
+            sessionId: response.stored ? response.sessionId : null,
+            apiStatus: response.stored ? 'synced' : 'local-only',
             report: response.report,
             dossier: syncedDossier,
             network: response.network,
@@ -368,7 +372,7 @@ export function useScan(): ScanController {
     setError(null);
 
     try {
-      await api.privacy.deleteSession(sessionId);
+      const receipt = await api.privacy.deleteSession(sessionId);
       if (scanGeneration.current !== generation) return false;
       clearSessionToken();
       setSessionId(null);
@@ -385,11 +389,15 @@ export function useScan(): ScanController {
         });
       }
 
+      if (!receipt.analysisDeletionConfirmed) {
+        setError('Site session removed. Removal of any separate analysis record is unconfirmed.');
+        return false;
+      }
       return true;
     } catch (deleteError) {
       if (scanGeneration.current !== generation) return false;
       console.error('[scan] server deletion failed', deleteError);
-      setError('Server deletion failed. Please try again later.');
+      setError('Server deletion could not be confirmed. Please try again later.');
       return false;
     } finally {
       if (scanGeneration.current === generation) setDeleting(false);

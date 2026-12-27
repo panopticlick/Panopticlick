@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src';
-import { deleteSessionCoreCopies, runCoreAnalysis } from '../src/services/core-analysis';
+import { readCoreSignals, runCoreAnalysis, withdrawSessions } from '../src/services/core-analysis';
 import { mintSessionToken } from '../src/services/session-token';
 import { createMockD1, createMockEnv } from './helpers/mock-env';
 
@@ -23,7 +23,7 @@ function stubService(body: unknown, status = 200) {
   const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     calls.push({ url: String(url), body: JSON.parse(String(init.body)) });
-    return new Response(JSON.stringify(body), { status });
+    return Response.json(body, { status });
   });
   return calls;
 }
@@ -31,6 +31,17 @@ function stubService(body: unknown, status = 200) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('analysis service', () => {
+  it.each(['', 'signals.v2', ' signals.v1', 1, null])('rejects unsupported schema %j', (schema) => {
+    expect(readCoreSignals({ core_signals: { schema, signals: {} } })).toBeNull();
+  });
+
+  it('rejects missing, malformed or excessive optional signals', () => {
+    expect(readCoreSignals({})).toBeNull();
+    for (const signals of [null, [], { x: 'x'.repeat(32 * 1024) }]) {
+      expect(readCoreSignals({ core_signals: { ...core, signals } })).toBeNull();
+    }
+  });
+
   it('keeps the reference of a stored scan', async () => {
     const calls = stubService({ stored: true, hashes: { bronze: REF } });
     const db = createMockD1([[/INSERT OR REPLACE INTO core_refs/, { changes: 1 }]]);
@@ -45,7 +56,7 @@ describe('analysis service', () => {
   });
 
   it('deletes the stored copy when the session is already gone', async () => {
-    const calls = stubService({ stored: true, hashes: { bronze: REF } });
+    const calls = stubService({ stored: true, hashes: { bronze: REF }, api_version: 'v1', request_id: 'test', deleted: 1 });
     const db = createMockD1([[/INSERT OR REPLACE INTO core_refs/, { changes: 0 }]]);
     const { env } = createMockEnv({ db, ...service });
 
@@ -56,6 +67,15 @@ describe('analysis service', () => {
       'https://analysis.example/v1/observations/delete',
     ]);
     expect(calls[1]!.body).toEqual({ refs: [REF] });
+    expect(db.sqlLog().some((sql) => sql.includes('INSERT OR IGNORE'))).toBe(false);
+  });
+
+  it('preserves recovery evidence if a late reply cannot be compensated', async () => {
+    stubService({ stored: true, hashes: { bronze: REF } });
+    const { db, env } = createMockEnv(service);
+    await runCoreAnalysis({ env, request: request(), sessionId: 'late', core });
+    expect(db.calls.at(-1)?.sql).toContain('INSERT OR IGNORE INTO core_refs');
+    expect(db.calls.at(-1)?.params).toEqual(['late', REF]);
   });
 
   it('sends nothing without its secrets', async () => {
@@ -72,7 +92,7 @@ describe('analysis service', () => {
     const db = createMockD1([[/SELECT ref FROM core_refs/, { first: { ref: REF } }]]);
     const { env } = createMockEnv({ db, ...service });
 
-    await expect(deleteSessionCoreCopies(env, ['ses_1'])).rejects.toThrow('deletion failed');
+    await expect(withdrawSessions(env, ['ses_1'])).rejects.toThrow('deletion failed');
     expect(db.sqlLog().some((sql) => sql.startsWith('DELETE'))).toBe(false);
   });
 

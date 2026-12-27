@@ -11,7 +11,7 @@ import {
   sessionAuthError,
   verifySessionToken,
 } from '../services/session-token';
-import { deleteSessionCoreCopies } from '../services/core-analysis';
+import { withdrawSessions } from '../services/core-analysis';
 import {
   PrivacyOptOutSchema,
   PrivacyConsentSchema,
@@ -26,6 +26,14 @@ import type {
 } from '@panopticlick/types';
 
 const privacy = new Hono<{ Bindings: Env }>();
+
+const unconfirmed = { success: false, error: 'Removal could not be confirmed. Please try again.' };
+
+function withdrawalMessage(confirmed: boolean) {
+  return confirmed
+    ? 'The requested sessions and their analysis records have been removed.'
+    : 'The requested sessions were removed. Removal of any separate analysis record is unconfirmed.';
+}
 
 /** `permanentOptOut` is additive; not yet in the shared types contract. */
 type OptOutResponseWithFlag = OptOutResponse & { permanentOptOut: boolean };
@@ -118,15 +126,9 @@ privacy.post('/opt-out', async (c) => {
 
     // Throws when the analysis service copy could not be deleted: nothing is
     // removed here, so the same request can be repeated.
-    await deleteSessionCoreCopies(c.env, verified);
-
-    for (const sessionId of verified) {
-      const result = await c.env.DB.prepare('DELETE FROM sessions WHERE id = ?')
-        .bind(sessionId)
-        .run();
-
-      deletedCount.sessions += result.meta.changes ?? 0;
-    }
+    const removal = await withdrawSessions(c.env, verified);
+    if (!removal) return c.json(unconfirmed, 409);
+    deletedCount.sessions = removal.sessions;
 
     if (fingerprintHash) {
       // The fingerprint aggregate may be shared by multiple identical browser
@@ -195,9 +197,9 @@ privacy.post('/opt-out', async (c) => {
       success: true,
       deletedCount,
       permanentOptOut,
-      message: permanentOptOut
-        ? 'Your data has been deleted and this fingerprint is now permanently excluded from collection.'
-        : 'The sessions you proved ownership of have been deleted. Send your fingerprintHash to also block future collection.',
+      analysisDeletionConfirmed: removal.analysisDeletionConfirmed,
+      message: withdrawalMessage(removal.analysisDeletionConfirmed) +
+        (permanentOptOut ? ' Permanent opt-out is active for this fingerprint.' : ''),
     };
 
     return c.json(response);
@@ -439,35 +441,29 @@ privacy.post('/consent', async (c) => {
 
   if (!consent) {
     try {
-      await deleteSessionCoreCopies(c.env, [sessionId]);
+      const removal = await withdrawSessions(c.env, [sessionId]);
+      if (!removal) return c.json(unconfirmed, 409);
+      return c.json({
+        success: true,
+        consent,
+        analysisDeletionConfirmed: removal.analysisDeletionConfirmed,
+        message: withdrawalMessage(removal.analysisDeletionConfirmed),
+      });
     } catch {
-      return c.json({ success: false, error: 'Deletion failed. Please try again.' }, 503);
+      return c.json(unconfirmed, 503);
     }
   }
 
   await c.env.DB.prepare(
     'UPDATE sessions SET consent_given = ? WHERE id = ?'
   )
-    .bind(consent ? 1 : 0, sessionId)
+    .bind(1, sessionId)
     .run();
-
-  // If consent withdrawn, schedule data for deletion
-  if (!consent) {
-    // In a production system, you might queue this for background processing
-    // For now, we'll delete immediately
-    await c.env.DB.prepare(
-      'DELETE FROM sessions WHERE id = ? AND consent_given = 0'
-    )
-      .bind(sessionId)
-      .run();
-  }
 
   return c.json({
     success: true,
     consent,
-    message: consent
-      ? 'Thank you for your consent. Your data helps improve privacy research.'
-      : 'Consent withdrawn. Your session data has been deleted.',
+    message: 'Thank you for your consent. Your data helps improve privacy research.',
   });
 });
 

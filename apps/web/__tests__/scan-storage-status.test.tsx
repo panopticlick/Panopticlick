@@ -89,13 +89,15 @@ function seed(apiStatus?: string) {
   }));
 }
 const syncedResponse = {
+  success: true, stored: true,
   report: mocks.report, sessionId: 'synthetic-remote', network: { synthetic: true },
 };
+const confirmedRemoval = { analysisDeletionConfirmed: true };
 function deferredDelete() {
   let resolve!: () => void;
   let reject!: (error: Error) => void;
   const promise = new Promise<void>((done, fail) => { resolve = done; reject = fail; });
-  return { promise, resolve, reject };
+  return { promise: promise.then(() => confirmedRemoval), resolve, reject };
 }
 
 // The report sections use Framer Motion's viewport hooks; jsdom has no
@@ -223,9 +225,40 @@ describe('scan storage interpretation', () => {
     expect(screen.getByTestId('api-status').textContent).toBe(status === 'pending' ? 'failed' : 'local-only');
   });
 
+  it('distinguishes a permanent opt-out from a local scan and a stored session', async () => {
+    mocks.submit.mockResolvedValue({ ...syncedResponse, stored: false });
+    mount();
+    start(true);
+    await readStatus('Your permanent opt-out is active');
+    expect(screen.queryByText(/nothing uploaded|stored on server for comparison/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete server copy' }).hasAttribute('disabled')).toBe(true);
+    expect(stored()).toMatchObject({ apiStatus: 'local-only', sessionId: null });
+    expect(mocks.clearSessionToken).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a missing storage acknowledgement unconfirmed', async () => {
+    mocks.submit.mockResolvedValue({ ...syncedResponse, stored: undefined });
+    mount();
+    start(true);
+    await readStatus('Server storage not confirmed');
+    expect(stored().report).toEqual(mocks.report);
+  });
+
+  it('reports only the session removal if analysis is unconfirmed', async () => {
+    mocks.submit.mockResolvedValue(syncedResponse);
+    mocks.deleteSession.mockResolvedValue({ analysisDeletionConfirmed: false });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mount();
+    start(true);
+    await readStatus('stored on server for comparison');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete server copy' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('separate analysis record is unconfirmed');
+    expect(screen.queryByText(/Session and analysis record removed/)).toBeNull();
+  });
+
   it('keeps successful sync and acknowledged deletion distinct from local-only', async () => {
     mocks.submit.mockResolvedValue(syncedResponse);
-    mocks.deleteSession.mockResolvedValue(undefined);
+    mocks.deleteSession.mockResolvedValue(confirmedRemoval);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const view = mount();
     start(true);
@@ -238,7 +271,7 @@ describe('scan storage interpretation', () => {
     await readStatus('stored on server for comparison');
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Delete server copy' }));
-    await readStatus('Server copy deleted; this report stays only in this browser');
+    await readStatus('Session and analysis record removed');
     expect(mocks.deleteSession).toHaveBeenCalledTimes(1);
     expect(mocks.deleteSession).toHaveBeenCalledWith('synthetic-remote');
     expect(stored().network).toEqual(syncedResponse.network);
@@ -258,6 +291,7 @@ describe('scan storage interpretation', () => {
     { resetFirst: false, rejects: true },
   ])('ignores a stale deletion after a new scan (reset=$resetFirst, rejects=$rejects)', async ({ resetFirst, rejects }) => {
     const nextResponse = {
+      success: true, stored: true,
       report: { ...mocks.report, meta: { ...mocks.report.meta, reportId: 'synthetic-report-b' } },
       sessionId: 'synthetic-remote-b',
       network: { synthetic: 'b' },
@@ -320,7 +354,7 @@ describe('scan storage interpretation', () => {
     await act(async () => { deletion.reject(new Error('synthetic current deletion rejection')); });
     expect(screen.getByTestId('delete-result').textContent).toBe('false');
     expect(screen.getByTestId('deleting').textContent).toBe('false');
-    expect(screen.getByTestId('error').textContent).toMatch(/Server deletion failed/);
+    expect(screen.getByTestId('error').textContent).toMatch(/Server deletion could not be confirmed/);
     expect(screen.getByTestId('api-status').textContent).toBe('synced');
     expect(mocks.clearSessionToken).not.toHaveBeenCalled();
     expect(stored()).toEqual(beforeDelete);

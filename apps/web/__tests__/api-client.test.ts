@@ -96,6 +96,7 @@ describe('privacy ownership requests', () => {
         success: true,
         deletedCount: { sessions: 1, fingerprints: 0 },
         permanentOptOut: false,
+        analysisDeletionConfirmed: true,
         message: 'deleted',
       }),
     );
@@ -112,6 +113,24 @@ describe('privacy ownership requests', () => {
       sessions: [{ id: 'ses_owned', token: 'token_owned' }],
       reason: 'Deleted from the case summary',
     });
+  });
+
+  it.each([
+    [200, {}],
+    [200, { success: false }],
+    [200, { deletedCount: { sessions: 0 } }],
+    [200, { analysisDeletionConfirmed: undefined }],
+    [202, {}],
+  ] as const)('rejects incomplete removal receipts (%i, %j)', async (status, override) => {
+    const reply = {
+      success: true, permanentOptOut: false, deletedCount: { sessions: 1 },
+      analysisDeletionConfirmed: true, ...override,
+    };
+    vi.stubGlobal('fetch', async () => Response.json(
+      status === 200 && !Object.keys(override).length ? {} : reply, { status }
+    ));
+    storeSessionToken('ses_owned', 'token_owned');
+    await expect(api.privacy.deleteSession('ses_owned')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
   });
 });
 
