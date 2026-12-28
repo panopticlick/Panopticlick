@@ -1,5 +1,5 @@
 // Public instructions only. Both static formats use this text without reading a case file.
-export const guideDate = '2026-12-27';
+export const guideDate = '2026-12-28';
 
 export const scanGuide = {
   title: 'How to read your scan',
@@ -14,7 +14,7 @@ export const scanGuide = {
     },
     {
       label: 'Stored on server for comparison',
-      detail: 'Panopticlick confirmed a site session. This does not confirm a separate analysis record or inclusion in statistics. Use Export from server or Delete server copy in the same browser.',
+      detail: 'This confirms site storage only. The analysis service checks eligibility for daily counts separately. Some repeat scans are excluded even when the analysis result is stored. Use Export from server or Delete server copy in the same browser.',
     },
     {
       label: 'Permanent opt-out is active',
@@ -28,7 +28,7 @@ export const scanGuide = {
   withdrawal: [
     {
       label: 'Session and analysis record removed',
-      detail: 'Both removals were acknowledged. The local report remains available. Previously recorded aggregate counts may remain.',
+      detail: 'Only this message confirms removal of both the site session and the separate analysis record. The local report remains available. Previously recorded aggregate counts may remain.',
     },
     {
       label: 'Site session removed',

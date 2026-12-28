@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GET } from '../src/app/scan.md/route';
 import { GET as robots } from '../src/app/robots.txt/route';
-import { scanGuide } from '../src/lib/scan-guide';
+import { guideDate, scanGuide } from '../src/lib/scan-guide';
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const llmsContent = readFileSync(`${publicDir}llms.txt`, 'utf8');
@@ -41,6 +41,18 @@ describe('LLM site index', () => {
     expect(llmsContent).toContain('unaffiliated with the Electronic Frontier Foundation');
     expect(llmsContent).toContain('no public report API or MCP tool');
     expect(llmsContent).not.toContain('Inspect which DNS resolver');
+  });
+
+  it('explains repeat eligibility and names the two-copy receipt in every text guide', async () => {
+    const markdown = await GET().text();
+    for (const text of [markdown, llmsContent, compatibilityContent]) {
+      expect(text).toContain(guideDate);
+      expect(text).toContain('eligibility for daily counts');
+      expect(text).toContain('Some repeat scans are excluded even when the analysis result is stored.');
+      expect(text).toContain('Session and analysis record removed');
+      expect(text).toContain('confirms removal of both the site session and the separate analysis record');
+    }
+    expect(llmsContent).toContain('A site-only confirmation or a missing reply leaves removal of the analysis record unconfirmed.');
   });
 
   it('publishes the same four outcomes and withdrawal instructions as the public guide', async () => {

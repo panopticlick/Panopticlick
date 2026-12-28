@@ -50,7 +50,9 @@ export default function ScanPage() {
       <article id="storage" aria-labelledby="guide-title" className="mx-auto max-w-4xl scroll-mt-24 px-4 py-10 sm:py-14">
         <header className="border-t-2 border-ink pt-4">
           <p className="font-mono text-xs uppercase tracking-widest text-ink-200">
-            Field guide · Updated <time dateTime={guideDate}>27 December 2026</time>
+            Field guide · Updated <time dateTime={guideDate}>{new Date(guideDate).toLocaleDateString("en-GB", {
+              day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+            })}</time>
           </p>
           <h2 id="guide-title" className="mt-3 font-serif text-3xl font-bold">{guide.title}</h2>
         </header>

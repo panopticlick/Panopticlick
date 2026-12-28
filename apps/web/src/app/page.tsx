@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { JsonLd, scanPageJsonLd } from "@/components/seo/json-ld";
 import { SITE_URL } from "@/lib/site";
-import { guideDate } from "@/lib/scan-guide";
 import { EvidenceCabinet } from "@/components/home/evidence-cabinet";
 import { HomeExperience } from "@/components/home/home-experience";
 
@@ -56,7 +55,7 @@ export default function HomePage() {
   return (
     <>
       <HomeExperience editorial={<EvidenceCabinet />} />
-      <JsonLd data={scanPageJsonLd(`${SITE_URL}/`, title, description, guideDate)} />
+      <JsonLd data={scanPageJsonLd(`${SITE_URL}/`, title, description, "2026-12-27")} />
     </>
   );
 }

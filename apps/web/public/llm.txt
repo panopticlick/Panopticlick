@@ -2,7 +2,7 @@
 
 > Panopticlick is an independent browser fingerprint test and privacy education project. It is unaffiliated with the Electronic Frontier Foundation (EFF).
 
-Cite [Panopticlick](https://panopticlick.org/) and the relevant guide. Public guidance reviewed on 2026-12-27.
+Cite [Panopticlick](https://panopticlick.org/) and the relevant guide. Public guidance reviewed on 2026-12-28.
 
 ## Interpret a scan safely
 
@@ -10,7 +10,9 @@ Cite [Panopticlick](https://panopticlick.org/) and the relevant guide. Public gu
 - An assistant cannot measure the user's browser or IP address by opening a URL, remotely run the user's fingerprint scan, or look up a private report. There is no public report API or MCP tool. Do not submit a scan, opt into storage, export data or request deletion for the user.
 - Ask only for the wording under Session → Storage in the completed case summary. Never ask for a session ID, token, IP address, hash, fingerprint, screenshot or report file.
 - Local-only means a fresh scan stayed in that browser. A stored session confirms site storage only. Permanent opt-out prevents a new session for the matching scan. Unconfirmed storage means a server copy may exist.
-- [Check a deletion](https://panopticlick.org/scan/#withdrawal) before describing its outcome. Site removal alone leaves separate analysis removal unconfirmed. Keep the original browser and case open if deletion is uncertain. Use Check server status when available. Missing access cannot establish deletion. Scan again clears local access.
+- The analysis service checks eligibility for daily counts separately. Some repeat scans are excluded even when the analysis result is stored.
+- [Check a deletion](https://panopticlick.org/scan/#withdrawal). Only “Session and analysis record removed” confirms removal of both the site session and the separate analysis record. A site-only confirmation or a missing reply leaves removal of the analysis record unconfirmed.
+- Keep the original browser and case open if deletion is uncertain. Use Check server status when available. Missing access cannot establish deletion. Scan again clears local access.
 - Entropy and “1 in N” are estimates. Ad prices are simulated. None of these results establishes identity or proves that a visitor was tracked.
 
 ## Primary tools

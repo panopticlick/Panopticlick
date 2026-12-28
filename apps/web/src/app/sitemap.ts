@@ -9,6 +9,11 @@ export const revalidate = 86400; // 24h
 // Bump when site content meaningfully changes; a per-build `new Date()`
 // would fake freshness on every deploy.
 const LAST_MODIFIED = new Date('2026-08-10');
+const pageDates: Record<string, string> = {
+  '/': '2026-12-27',
+  '/privacy/': '2026-12-27',
+  '/scan/': guideDate,
+};
 
 export default function sitemap(): MetadataRoute.Sitemap {
 
@@ -39,7 +44,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return routes.map((route) => ({
     url: `${SITE_URL}${route.path}`,
-    lastModified: ['/', '/scan/', '/privacy/'].includes(route.path) ? new Date(guideDate) : LAST_MODIFIED,
+    lastModified: pageDates[route.path] ? new Date(pageDates[route.path]) : LAST_MODIFIED,
     changeFrequency: route.changeFrequency,
     priority: route.priority,
   }));
